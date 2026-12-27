@@ -1,0 +1,3 @@
+# SHA256SUMS is taken over these files, so Git must not change their line endings on Windows
+firmware/ready-to-flash/** -text
+firmware/third_party/** -text
