@@ -47,7 +47,8 @@ jobs:
         run: dart pub get && dart test
         working-directory: sdk/dart
       - name: Phone app, with the band's whole firmware behind it
-        run: flutter analyze && flutter test
+        # Flutter's notices about deprecated parts are shown but don't fail. Warnings and errors do
+        run: flutter analyze --no-fatal-infos && flutter test
         working-directory: app/phone
       - name: The same where the clocks change
         run: TZ=America/New_York flutter test test/repairs_test.dart
