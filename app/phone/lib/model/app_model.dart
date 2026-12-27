@@ -240,6 +240,7 @@ class AppModel extends ChangeNotifier {
       _events = b.events.listen(_onEvent);
       _band = b;
       connected = l;
+      update.canRestart = l.update != null;
       problem = null;
       _took(i);
       _set(LinkState.connected);

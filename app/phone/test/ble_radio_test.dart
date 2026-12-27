@@ -168,12 +168,14 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(got.single, [7]);
 
-    p
-      ..updates = false
-      ..mtu = 23;
+    p.mtu = 23;
+    final slow = r.band('x');
+    await slow.open((_) {}, () {});
+    expect(slow.update!.packet, 20);
+    p.updates = false;
+    await expectLater(BandUpdater(slow.update!).open(), throwsA(isA<UpdateError>().having((e) => e.code, 'code', 'NOT_SUPPORTED')));
     final old = r.band('x');
     await old.open((_) {}, () {});
-    expect(old.update!.packet, 20);
-    await expectLater(BandUpdater(old.update!).open(), throwsA(isA<UpdateError>().having((e) => e.code, 'code', 'NOT_SUPPORTED')));
+    expect(old.update, isNull, reason: 'a band without the service has no way to it');
   });
 }

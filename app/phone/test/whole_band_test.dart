@@ -225,6 +225,44 @@ void main() {
     expect((await w.status())['restarts'], 0);
   });
 
+  test('a restart without an update: nothing lost, and the alarm still rings', () async {
+    final (w, m) = await begin();
+    await w.world('wear 1');
+    await w.skip(const Duration(minutes: 10));
+    await pair(w, m);
+    await m.setAlarm(on: true, minute: 22 * 60 + 56);
+    final before = m.store.minutes.length;
+    await until(() => !m.update.looking, 'the first look');
+    await m.update.restart().timeout(const Duration(seconds: 60));
+    expect(m.update.restartStep, RestartStep.done, reason: m.update.restartText);
+    var s = await healthy(w);
+    expect((w.restarts.length, s['minor'], s['bond']), (1, 12, 1));
+    await until(() => m.alarmOnBand && m.syncing == null, 'the alarm on the band');
+    while (w.now().isBefore(DateTime(2026, 12, 26, 22, 55))) {
+      await w.skip(const Duration(seconds: 15));
+    }
+    expect(m.alarmRings, isFalse);
+    for (var i = 0; i < 20 && !m.alarmRings; i++) {
+      await w.skip(const Duration(seconds: 15));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    expect(m.alarmRings, isTrue);
+    await m.stopAlarm();
+    await m.sync();
+    final t = [for (final x in m.store.minutes) x.time];
+    expect(t.length, greaterThan(before));
+    expect([for (var i = 1; i < t.length; i++) t[i] - t[i - 1]], everyElement(inInclusiveRange(1, 120)), reason: 'the minutes go on with the right time');
+
+    // the band says no by itself too, whatever an app thinks
+    await w.world('battery 20');
+    await w.skip(const Duration(seconds: 30));
+    final u = BandUpdater(m.connected!.update!);
+    await u.open();
+    await expectLater(u.restart(), throwsA(isA<UpdateError>().having((e) => e.code, 'code', 'BUSY')));
+    s = await w.status();
+    expect(s['restarts'], 1);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
   test('a lost phone: another one gets in only after four double taps on the charger', () async {
     final (w, m) = await begin();
     await w.world('wear 1');

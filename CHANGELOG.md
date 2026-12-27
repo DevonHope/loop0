@@ -1,5 +1,11 @@
 # What changed
 
+## Next
+
+| Before | Now | From |
+|---|---|---|
+| The app could restart the band only as part of an update | "Restart the band" on the Band page. Only for a band with the update service. Tested on a computer, not on a real band | aL0NEW0LF (#9) |
+
 ## Firmware 0.12.1, 28 December 2026
 
 Fixes from people who read and tested E8. Thank you. Tested on a computer, not on a real band.

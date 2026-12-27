@@ -599,8 +599,8 @@ class CheckBoxMark extends StatelessWidget {
   );
 }
 
-/// Asks before something that cannot be undone.
-Future<bool> confirm(BuildContext context, {required String title, required String text, required String yes}) async =>
+/// Asks before something that cannot be undone, or that takes the band away for a while.
+Future<bool> confirm(BuildContext context, {required String title, required String text, required String yes, String no = 'Keep it'}) async =>
     await sheet<bool>(
       context,
       (c) => Column(
@@ -613,7 +613,7 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
           const SizedBox(height: 24),
           BigButton(yes, onTap: () => Navigator.of(c).pop(true)),
           const SizedBox(height: 10),
-          BigButton('Keep it', kind: ButtonKind.second, onTap: () => Navigator.of(c).pop(false)),
+          BigButton(no, kind: ButtonKind.second, onTap: () => Navigator.of(c).pop(false)),
         ],
       ),
     ) ??
