@@ -191,7 +191,7 @@ mechanical/
   pod/  charger-pack/  assembly/     STEP and STL of every part
 firmware/           band (Zephyr, Apollo4) and charger (CH32V003), with tests that run on a PC
   ready-to-flash/   finished files for every chip, with the commands
-protocol/           the Bluetooth protocol, one definition
+protocol/           the Bluetooth protocol, one definition, and the script that writes it for every language
 sdk/                Python, JavaScript and Dart: connect, download, scores with open formulas
 app/                the phone app, Flutter, for iPhone and Android
 docs/               how it works, open items, comparison, build and test
