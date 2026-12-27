@@ -622,6 +622,7 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
 Future<T?> sheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
   context: context,
   backgroundColor: Tone.ground,
+  barrierColor: Colors.black54, // material_ui's own is lighter
   isScrollControlled: true,
   constraints: const BoxConstraints(maxWidth: Gap.widest),
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

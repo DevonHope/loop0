@@ -11,7 +11,7 @@ Finished files, no compiler needed. **None of them has ever run on a real LOOPØ
 | GreenPAK, U5 (SLG46826V) | `greenpak.hex` | the chip's settings memory | an ESP32, next line |
 | ESP32 that programs the GreenPAK | `greenpak_programmer_esp32.bin` | 0x0 | esptool |
 
-Band firmware 0.12.0. Check your download first:
+Band firmware 0.12.1. Check your download first:
 
 ```bash
 shasum -a 256 -c SHA256SUMS

@@ -1,5 +1,19 @@
 # What changed
 
+## Firmware 0.12.1, 28 December 2026
+
+Fixes from people who read and tested E8. Thank you. Tested on a computer, not on a real band.
+
+| Before | Now | From |
+|---|---|---|
+| A few minutes gave a variability (RMSSD) more than twice too high, because beats found at the wrong moment slipped through | Such beats are left out. On made-up minutes with glitches in the light, none of 40 read twice too high, before it was 13 | LeonardSEO found it on real wrist data (#4), DietCokeDev fixed it (#5) |
+| With a broken light sensor, the band refused an ECG or a blood oxygen reading with "charging" | It says that the sensor does not answer | DietCokeDev (#1) |
+| The app used parts that Flutter 3.50 calls outdated, so its tests did not start on GitHub | It uses Flutter's new packages. The tests run with a fixed Flutter version | SID-6921 (#8), aL0NEW0LF (#6) |
+| On Windows, Git changed files and their checksums no longer matched | Git leaves them alone | aL0NEW0LF (#6) |
+| Some lines in the docs were out of date | Corrected | aL0NEW0LF (#7) |
+
+Still open: how much of the error on real wrist data the new filter removes. In very noisy light the variability still reads too high.
+
 ## E8, 26 December 2026
 
 The first version with everything in it: boards, case, firmware, phone app and tests. Nothing has been built yet. All results are from a computer,

@@ -41,14 +41,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: 3.47.5   # a fixed version, so a new Flutter cannot break the tests by itself
       - run: make sim whole
         working-directory: firmware/tests
       - name: Dart kit
         run: dart pub get && dart test
         working-directory: sdk/dart
       - name: Phone app, with the band's whole firmware behind it
-        # Flutter's notices about deprecated parts are shown but don't fail. Warnings and errors do
-        run: flutter analyze --no-fatal-infos && flutter test
+        run: flutter analyze && flutter test
         working-directory: app/phone
       - name: The same where the clocks change
         run: TZ=America/New_York flutter test test/repairs_test.dart
