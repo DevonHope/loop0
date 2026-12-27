@@ -22,7 +22,7 @@ LOOPØ's own work is copyright 2026 Het Bhavsar and licensed as the [README](REA
 | Arm CMSIS-DSP | Band firmware | Apache-2.0 |
 | ch32fun | Charger firmware | MIT |
 | Flutter | Phone app | BSD-3-Clause |
-| universal_ble, share_plus, path_provider | Phone app | BSD-3-Clause |
+| material_ui, cupertino_ui, universal_ble, share_plus, path_provider | Phone app | BSD-3-Clause |
 | Ambiq's trained sleep model | Optional, `sdk/python/loop0/ambiq_sleep.py` | Not included. Its training data is non-commercial: read Ambiq's terms |
 
 The finished files in `firmware/ready-to-flash` contain this code. The licences are listed and stored [there](firmware/ready-to-flash/README.md#what-is-inside).

@@ -11,8 +11,11 @@ Fixes from people who read and tested E8. Thank you. Tested on a computer, not o
 | The app used parts that Flutter 3.50 calls outdated, so its tests did not start on GitHub | It uses Flutter's new packages. The tests run with a fixed Flutter version | SID-6921 (#8), aL0NEW0LF (#6) |
 | On Windows, Git changed files and their checksums no longer matched | Git leaves them alone | aL0NEW0LF (#6) |
 | Some lines in the docs were out of date | Corrected | aL0NEW0LF (#7) |
+| A test on Linux stopped before it could report, and nothing ran the tests on GitHub | Both already in E8 | dnerever sent both first (#2, #3) |
 
 Still open: how much of the error on real wrist data the new filter removes. In very noisy light the variability still reads too high.
+
+Corrected in the docs: the 15 % of radio power given for a soaked band is for one that is damp with sweat. When it is very wet, about 8 % gets out, simulated.
 
 ## E8, 26 December 2026
 
@@ -21,7 +24,7 @@ apart from the [bench test](README.md#bench-tests) of the light sensor.
 
 ### In short
 
-- The band has a **new antenna**, because the metal frame lost nearly all its radio power when the band was wet.
+- The band has a **new antenna**, because the metal frame lost nearly all its radio power when the band was damp with sweat.
 - It **charges the way WHOOP does**, at 13.56 MHz.
 - There is a **phone app** for iPhone and Android.
 - The band can be **updated over Bluetooth**.
@@ -31,7 +34,7 @@ apart from the [bench test](README.md#bench-tests) of the light sensor.
 
 | Before | Now | Why |
 |---|---|---|
-| The metal frame was the antenna | A copper strip inside a plastic frame | With a soaked band about 2 % of the power got out. Now 15 % soaked and about a quarter dry, simulated |
+| The metal frame was the antenna | A copper strip inside a plastic frame | With a band damp with sweat about 2 % of the power got out. Now 15 % damp and about a quarter dry, simulated |
 | The frame was also the ECG contact | A steel finger pad of its own | The antenna and the ECG no longer share metal |
 | Charging coils at a low frequency | 13.56 MHz, new charger, coil and receiver | The same way as WHOOP |
 | Main board 0.5 mm thick | 0.8 mm, larger pads on the laser holes | JLCPCB makes 8-layer boards like this from 0.8 mm |

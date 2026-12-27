@@ -1,6 +1,8 @@
 # LOOPØ phone app
 Flutter, one code base for iPhone and Android. No account, no server, no analytics: what the band sends stays on the phone until you share it.
 
+Needs Flutter 3.47.5 or newer.
+
 ```bash
 flutter pub get
 flutter run
@@ -21,9 +23,9 @@ No band yet? On the first screen, tap "Look around with a made-up one". The app 
 
 ## Tests
 ```bash
-make -C ../../firmware/tests sim
+make -C ../../firmware/tests sim whole
 flutter test
 ```
-They talk to the real firmware core, walk through every screen, and check five phone sizes and large text. `LOOP0_PICTURES=folder flutter test` saves every screen as a picture.
+They talk to the band's real firmware, running on your computer, walk through every screen, and check five phone sizes and large text. `LOOP0_PICTURES=folder flutter test` saves every screen as a picture.
 
 Not tested: Bluetooth with a real band. No band has been built.

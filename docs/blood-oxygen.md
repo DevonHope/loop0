@@ -13,6 +13,7 @@
 | Arm moves in more than 2 of the 6 parts | "Your arm moved" |
 | Pulse faint or uneven, parts disagree by more than 4 %, result under 70 or over 104 | "The signal isn't clear" |
 | On the charger, or during an ECG | Refused |
+| The light sensor has failed | "This band can't measure it" |
 
 **Checked on a computer**
 | Test | Result |

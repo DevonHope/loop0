@@ -35,7 +35,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 | Memory driver and raw log | 381,220 checks, 400 power cuts | nothing stored was lost |
 | Pulse, variability, motion cancelling, sleep | 148,547 checks | pass |
 | Double tap, charging, radio, update rules | 404 bus faults, 37, 905 and 3,701 checks | pass |
-| Update | MCUboot's own code, the power cut at every step, 2,057 times | the band always starts |
+| Update | MCUboot's own code, about 2,000 power cuts, one at every step | the band always starts |
 | Charger pack | 839 checks with the simulated coils | pass |
 | GreenPAK | 252 places where a wrong bit matters, 1,094 checks of the programmer | every wrong bit is noticed |
 | Python, JavaScript, Dart | The same nights and ECGs through all three | same numbers |
@@ -48,7 +48,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 | | Tool | Result |
 |---|---|---|
 | Supplies, ECG input, all loads at once | ngspice | 6 of 7 pass. **50 Hz hum fails**: about a quarter of a beat. The app takes a steady hum out afterwards |
-| Antenna on a wrist | two field solvers, one is openEMS | about a quarter of the power gets out, 15 % when soaked. [More](numbers.md) |
+| Antenna on a wrist | two field solvers, one is openEMS | about a quarter of the power gets out dry, 15 % damp with sweat, about 8 % when very wet. [More](numbers.md) |
 | Wireless charging | ngspice and coil calculation | 36 % from cell to band, a fill in about 2.8 hours |
 | Heat on the skin | 3D heat model | 40.7 °C in a 25 °C room, 42.8 °C at 35 °C |
 | Static electricity | ngspice, 8 kV touch and 15 kV air | the skin contacts pass with 69 of 100 V at worst. **Two places fail**, see [open items](open-items.md) |

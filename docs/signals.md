@@ -1,5 +1,5 @@
 # From light to pulse, variability and sleep
-**Everything here ran on a computer with made-up signals. It builds for the chip, but never ran on one and was never tried on a wrist.**
+**Everything here ran on a computer, and the results below are from made-up signals. It builds for the chip, but never ran on one, and no LOOPØ was ever on a wrist.**
 
 ## What Ambiq publishes
 | Package | What it is | Licence | Used here |
@@ -26,13 +26,15 @@ Ambiq says itself that nsx-physiokit was only compiled, never run on a board, an
 ## What the tests show
 | Test, made-up signals | Result |
 |---|---|
-| RMSSD, true 25 to 117 ms, 40 to 140 bpm | within 7 % |
+| RMSSD, true 25 to 117 ms, 40 to 140 bpm | within 4 % |
+| RMSSD with glitches in the light, 40 minutes | 39 gave a number, none more than twice too high |
 | Pulse with a swinging arm, 30 cases, motion noise much larger than the pulse | wrong by 1.6 bpm on average, 45.8 without the filter. Worst case 19.6 |
 | Arm swinging at exactly the pulse rate | **wrong by 19.5 bpm.** No motion filter can tell the two apart |
 | Same tests with Arm's own library instead of our stand-in | the same numbers |
 | Ambiq's sleep model: our inputs and answers against Ambiq's own code | the same, to the last digit |
 
 ## Not proven
+- **Variability on real wrist data.** The light code was run on recordings from another band, and a few minutes read more than twice too high ([#4](https://github.com/Het-Bhavsar/loop0/issues/4)). The filter for mistimed beats came after that and has not been tried on them.
 - **Real wrists.** Real motion noise is not a clean copy of the movement. Expect much worse than 1.6 bpm until it is tried with a chest strap beside it.
 - **Lying still but awake counts as sleep.** So does any still arm with a pulse.
 - **Ambiq's sleep model** scored [92.2 %](https://ambiqai.github.io/sleepkit/detection-comparison/) when Ambiq checked the file again, not the [95.9 %](https://ambiqai.github.io/sleepkit/zoo/detect/) on its page, and it found 83 % of the sleep. On our made-up nights it said "awake" throughout.

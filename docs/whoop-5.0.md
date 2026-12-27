@@ -39,7 +39,7 @@
 | Buzz when the effort target is reached | Yes | **No** | The app can send `HAPTIC` |
 | Status lights on the band | Yes | Four lights: battery, charging, pairing, ECG, low | |
 | **Radio and memory** | | | |
-| Heart rate to gym machines and watches | Yes | In the firmware: standard Bluetooth heart rate | |
+| Heart rate to gym machines and watches | Yes | In the firmware: standard Bluetooth heart rate, but only to the one paired device | Not beside the phone |
 | Days of data without a phone | About 14 | About 23 days of raw signals, by calculation | Counted, not run |
 | Raw signals for the user | **No** | Yes, in all three SDKs | |
 | Update over Bluetooth | Yes | **Written, tested on a computer, not yet over a radio** | |
@@ -72,7 +72,7 @@ good to about 0.3 mm. Ours comes from EasyEDA. Same place does not mean same cir
 | NAND memory, back | 4.80, 21.70 | U7 | 4.80, 21.70 | 0.00 |  |
 | large part, right edge | 15.50, 18.40 | U5 | 15.50, 18.55 | 0.15 | ours is the GreenPAK |
 | crystal by the processor | 7.50, 19.80 | Y1 | 8.00, 19.75 | 0.50 | 0.5 mm to the right, or it would touch the processor |
-| small crystal | 4.30, 18.05 | Y2 | 4.29, 18.05 | 0.01 |  |
+| small crystal | 4.30, 18.05 | Y2 | 4.28, 18.05 | 0.02 |  |
 | inductor by the processor | 7.30, 23.15 | L2 | 7.30, 23.15 | 0.00 |  |
 | inductor above the processor | 1.60, 17.80 | L1 | 1.60, 17.75 | 0.05 |  |
 | inductor on the left arm | 1.60, 2.60 | L4 | 1.10, 2.35 | 0.56 | our boost chip beside it is wider |
@@ -96,7 +96,7 @@ good to about 0.3 mm. Ours comes from EasyEDA. Same place does not mean same cir
 | antenna spring, outer | 1.70, 26.45 | TP8 | 1.70, 26.85 | 0.40 | flat pad, the arms of our antenna strip press on it |
 | antenna spring, inner | 3.25, 26.45 | TP7 | 3.25, 25.85 | 0.60 | flat pad, the arms of our antenna strip press on it |
 
-Of the 84 small parts and empty pads on the front of WHOOP's board, 57 have one of ours within 0.5 mm. To get the same picture, our board also
+Of the 84 small parts and empty pads on the front of WHOOP's board, 56 have one of ours within 0.5 mm. To get the same picture, our board also
 has 54 bare lands (13 on the front, 41 on the back). They sit on ground, carry no part and do nothing.
 
 ## Why LOOPØ is longer

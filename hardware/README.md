@@ -19,7 +19,7 @@ Each board folder holds:
 | | |
 |---|---|
 | `schematic/` | The same schematic as PDF, drawn for reading, and as Altium `.SchDoc` |
-| `pcb/` | PDF of every copper layer, drawn from the Gerbers, STEP with every part as a block, renders, and the layout as Altium `.PcbDoc` |
+| `pcb/` | PDF of every copper layer, drawn from the Gerbers, STEP with every part as a block, renders (not of the coil), and the layout as Altium `.PcbDoc` |
 | `production/` | Gerbers and drills, BOM with maker, part number and LCSC code, positions, IPC-D-356 netlist |
 
 ## Checks
@@ -41,4 +41,4 @@ Each board folder holds:
 - **Soldered by hand:** cell wires, motor wires, coil tail, and RT1 of the charger, a bead on wires that is taped to the cell. Do not let the machine place RT1.
 - **LED4** on the sensor board: pin 1 is the cathode, as in the maker's drawing. Some shop libraries have it the other way round.
 - **Check every diode, LED and chip in the maker's placement preview.** The positions follow our own footprints. A shop's library can turn a part differently.
-- **Lines without a code** say why in the column for the maker: `NO PART` is a pad on the board, `NOT FITTED` stays empty, `OPEN` is one of the [open items](../docs/open-items.md).
+- **Lines without a code** say why in the column for the maker: `NO PART` is a pad on the board, `NOT FITTED` stays empty. The motor and the charger's battery have a maker but no code: LCSC does not sell them.

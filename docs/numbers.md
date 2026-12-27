@@ -9,7 +9,7 @@ All from the CAD model, calculation or simulation. **None measured.**
 | Pod | 37.6 × 24.8 × 10.4 mm |
 | With the frame | 43.3 × 25 mm, 11.6 mm to the top of the knit |
 | Weight | about 12.4 g and 3.5 g of knit |
-| Charger pack | 46.6 × 37.6 × 13.1 mm, 19.5 mm with its skirts |
+| Charger pack | 46.6 × 37.6 × 13.1 mm, 19.6 mm with its skirts |
 
 ## Antenna
 
@@ -17,11 +17,13 @@ Own field solver, checked against openEMS and two dipoles with known answers. Th
 
 | Case, worn | Power that gets out |
 |---|---|
-| Dry | 24 to 27 % |
-| Finger on the pad, during an ECG | 24 % |
-| Knit soaked, 10 % sweat | 15 % |
+| Dry | 23 to 27 %, 22 % when worn tight |
+| Finger on the pad, during an ECG | 24 %, 19 % on the finest grid |
+| Damp, 10 % sweat in the knit | 15 %, 13 % on the finest grid |
+| Damp, and a finger on the pad | 8.4 % |
+| Very wet, 40 % water in the knit | 7.9 % |
 
-96 to 99 of 100 simulated units, depending on how finely the space is cut up, stay inside the limits with ordinary part tolerances. An earlier design used a metal frame as the antenna: 11 to 13 % dry, 2 % soaked. The real figure may be 1 to 2 dB lower than the model. Nothing is measured.
+Our own limit is 10 %, so the last two are just under it. Dry and worn snugly, 96 to 99 of 100 simulated units stay inside our limits with ordinary part tolerances, depending on how finely the space is cut up; worn loose it is 78. Damp, or with a finger on the pad, it is 98, but only 70 to 74 on the finest grid. An earlier design used a metal frame as the antenna: 11 to 13 % dry, about 2 % with the same 10 % sweat. The real figure may be 1 to 2 dB lower than the model. Nothing is measured.
 
 ## Charging
 
@@ -58,7 +60,7 @@ The 120 mAh cell: 12 days likely, 8 at worst, by calculation from the datasheets
 | Charging current, against a model of the charger chip | 37 |
 | Bluetooth code on a made-up radio | 905 |
 | New firmware: the band's rules | 3,701 |
-| New firmware: MCUboot's own code, 2,057 power cuts | 10.4 million |
+| New firmware: MCUboot's own code, about 2,000 power cuts, one at every step | about 10 million |
 | Double tap, with the maker's driver on a made-up motion chip | 404 bus faults tried |
 | The band's main loop on made-up hardware | 13 cases |
 | Charger pack logic | 839 |
@@ -74,4 +76,4 @@ They show that the code does what was meant, not that the band is accurate.
 | Pulse, 40 to 200 bpm, three noise levels | worst error 0.94 bpm |
 | Pulse with a swinging arm | 1.6 bpm off on average, 45.8 without the motion filter |
 | Arm swinging at exactly the pulse rate | wrong by 19.5 bpm |
-| RMSSD, 25 to 117 ms | within 7 % |
+| RMSSD, 25 to 117 ms | within 4 % |

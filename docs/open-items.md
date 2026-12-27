@@ -33,7 +33,8 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 | What | Why |
 |---|---|
 | Rise time of the radio's 1.8 V | Wrong timing can erase the radio's firmware for good |
-| Antenna match on a worn pod: C18, L6, C19 | Simulated values: about a quarter of the power leaves the worn band, 15 % when it is soaked |
+| Antenna match on a worn pod: C18, L6, C19 | Simulated values: about a quarter of the power leaves the worn band, 15 % when it is damp with sweat |
+| Radio range of a very wet band, and of a damp one with a finger on the pad | Simulated, 7.9 % and 8.4 % of the power get out. Our own limit is 10 % |
 | ECG noise and size | The chip's maker gives no figure |
 | ECG touch level | Learned while charging. A band charged only on the wrist does not find the finger: charge it once off the wrist, also after a restart |
 | Infrared LED pin with the LEDs off | Close to its 3.6 V limit |
@@ -53,6 +54,7 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 - **Restart from the phone** works only as part of an update.
 - Deep sleep: the battery estimate depends on it, and it has never run on a chip.
 - **Update over Bluetooth** has only run on a computer. Try it on a board first: a power cut in the middle, and a firmware whose radio does not start.
+- **Variability in noisy light** still reads too high. The new filter for mistimed beats has only met made-up signals, not the real wrist data that showed the error ([#4](https://github.com/Het-Bhavsar/loop0/issues/4)).
 - Breathing rate.
 - How hard a double tap must be: set it on a real band.
 - Try pulse, variability and sleep on people, beside a chest strap, still and moving.

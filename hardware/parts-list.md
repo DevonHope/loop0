@@ -3,7 +3,7 @@
 Every line of the four BOMs. Codes are LCSC / JLCPCB order codes, looked up on 26 December 2026. Look at the stock again before you buy.
 What each chip does, and its datasheet: [parts.md](../docs/parts.md). Batteries and ferrites: [there too](../docs/parts.md#batteries-ferrite-and-the-packs-temperature-sensor).
 
-`OPEN` = not settled yet, [open item 4](../docs/open-items.md#before-ordering-boards). `NOT FITTED` = leave it empty.
+`NOT FITTED` = leave it empty. The motor and the charger's battery have no code: LCSC does not sell them.
 
 ## Main board
 

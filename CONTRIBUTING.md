@@ -16,4 +16,5 @@ Rules:
 - **Your own work only.** No files, photos or code taken from other products, no datasheets. Link to them.
 - **The electrode circuit** (EL_A, EL_B, ECG_TOP) is a safety part. Say clearly when a change touches it. It then needs a new check by a qualified person.
 - **No medical claims**, and nothing in the app or on the band that judges heart rhythm. `rhythm.py` is for research only.
+- A change to code, boards or parts also updates every page that speaks of it.
 - By contributing you agree to the licence of the folder you change.

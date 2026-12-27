@@ -205,7 +205,7 @@ docs/               how it works, open items, comparison, build and test
 | Boards | Routed by hand. EasyEDA's rule check: 0 errors on all four. Inside the limits JLCPCB and PCBWay publish. No maker has confirmed them yet |
 | Parts | Maker and part number for every part, and an [order code](hardware/parts-list.md) for all but the motor and the charger's battery, checked for value, size, voltage and stock. A few chips are [scarce](docs/open-items.md#before-ordering-boards) |
 | Case | Fits in the CAD model with the real part sizes. [Drawings](mechanical/drawings) with sizes, tolerances not agreed yet |
-| Antenna | Simulated: about a quarter of the power leaves the worn band, 15 % if it is soaked with sweat. To be tuned on a real one |
+| Antenna | Simulated: about a quarter of the power leaves the worn band, 15 % when it is damp with sweat, about 8 % when it is very wet. To be tuned on a real one |
 | Firmware | Band and charger pack: tests pass on a PC against models of the chips, and both compile for their chips. Never run on one |
 | Phone app | Runs on a simulated iPhone, with the firmware on a computer, and on an Android emulator. Never tried with a band |
 | GreenPAK | Chip file and programmer written, tested in simulation. Not on a real chip |

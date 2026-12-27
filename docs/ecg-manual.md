@@ -90,7 +90,7 @@ Use an ECG simulator (a box that makes a test heartbeat), the band's own battery
 | Simulated or tested on made-up signals | Result |
 |---|---|
 | Beat height through dry skin (500 kΩ contact) | 94 % of the true height; 84 % at 2 MΩ |
-| Heart rate from 45 to 180 beats a minute | at most 0.71 beats a minute off |
+| Heart rate from 45 to 180 beats a minute | at most 0.36 beats a minute off |
 | 50 Hz hum in one assumed room | about 260 µV on a beat of 1000 µV before the filter |
 | Hum left after the filter, 48 cases: 45 to 180 beats a minute, 49.6 to 60 Hz, 20 to 400 µV | at most 7 % |
 | Real noise, real skin, comparison with a clinical ECG | **not measured** |

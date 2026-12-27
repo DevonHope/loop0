@@ -9,10 +9,10 @@ cd firmware/charger && make test           # charger pack
 cd sdk/python && for t in test_*.py; do python3 $t; done    # after firmware/tests. test_scores.py needs Node.js
 cd sdk/js && node test.js
 cd sdk/dart && dart pub get && dart test   # the Dart SDK comes with Flutter
-cd app/phone && flutter test               # every screen, against the firmware core
+cd app/phone && flutter test               # every screen, and the app against the band's firmware. After firmware/tests
 ```
 
-With gcc, you need version 12 or newer. If your default one is older, run `make CC=gcc-12`. On Windows, run the tests in WSL.
+With gcc, you need version 12 or newer. If your default one is older, run `make CC=gcc-12`. On Windows, run the tests in WSL. The app needs Flutter 3.47.5 or newer; GitHub uses 3.47.5.
 
 What each test does: [testing.md](testing.md). GitHub runs them with every change.
 
