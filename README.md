@@ -181,6 +181,7 @@ All four boards are in **one EasyEDA Pro project**, [`Loop0.epro2`](hardware/eas
 ```
 hardware/
   easyeda/          one EasyEDA Pro project with all four boards, editable
+  parts-list.md     every part with maker, part number and order code
   main-board/  sensor-board/  charging-coil/  charger-board/
       schematic/    PDF, Altium SchDoc
       pcb/          PDF, STEP, renders, Altium PcbDoc
@@ -188,7 +189,6 @@ hardware/
 mechanical/
   drawings/                          PDF drawings with sizes
   pod/  charger-pack/  assembly/     STEP and STL of every part
-  parts-list.md     every part with maker, part number and order code
 firmware/           band (Zephyr, Apollo4) and charger (CH32V003), with tests that run on a PC
   ready-to-flash/   finished files for every chip, with the commands
 protocol/           the Bluetooth protocol, one definition

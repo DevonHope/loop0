@@ -21,7 +21,7 @@
 | Blood pressure estimate | MG only | **No, on purpose** | It would be a medical claim |
 | **Charging** | | | |
 | Slide-on charger, worn while charging | Yes | Designed: own board, case and firmware | Tune the coil, test the hold |
-| Charges without contact, no open metal pads | Yes, 13.56 MHz | Designed, 13.56 MHz as well | Simulated: 39 % of the energy from the pack's cell reaches the band ([charging.md](charging.md)). Radio rules not checked in a lab |
+| Charges without contact, no open metal pads | Yes, 13.56 MHz | Designed, 13.56 MHz as well | Simulated: at 50 mA, 36 % of the energy from the pack's cell reaches the band ([charging.md](charging.md)). Radio rules not checked in a lab |
 | USB-C on the pack | Yes | Designed | |
 | Level lights on the pack, light while charging, light when full | Yes | Four green, one green, one red | Show on one side only |
 | Pack level in the app | Yes | **No** | Our pack has no Bluetooth |
@@ -48,7 +48,7 @@
 | GPS, microphone, screen | No | No | |
 | **Body** | | | |
 | Pod size | 34.7 x 24 x 10.6 mm | 37.6 x 24.8 x 10.4 mm. With the frame 43.3 x 25 mm, and 11.6 mm to the top of the knit | 2.9 mm longer. We do not know if WHOOP's 10.6 mm counts its knit |
-| Weight | About 26.5 g with band | About 21 g with the knit, by calculation | Weigh one |
+| Weight | About 26.5 g with band | About 16 g with the knit, by calculation | Weigh one |
 | Waterproof | 10 m for 2 hours | **Not proven** | Seal test |
 | Band change | Slides off, hook, fold-over clasp | Our own lock, knit loop without a clasp | |
 | Wear on arm or in clothing | Yes | **No** accessory | A sewn pocket would do |
@@ -97,7 +97,7 @@ good to about 0.3 mm. Ours comes from EasyEDA. Same place does not mean same cir
 | antenna spring, inner | 3.25, 26.45 | TP7 | 3.25, 25.85 | 0.60 | flat pad, the arms of our antenna strip press on it |
 
 Of the 84 small parts and empty pads on the front of WHOOP's board, 57 have one of ours within 0.5 mm. To get the same picture, our board also
-has 56 bare lands (15 on the front, 41 on the back). They sit on ground, carry no part and do nothing.
+has 54 bare lands (13 on the front, 41 on the back). They sit on ground, carry no part and do nothing.
 
 ## Why LOOPØ is longer
 

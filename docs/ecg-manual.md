@@ -64,7 +64,7 @@ Each heartbeat makes a voltage of about a thousandth of a volt across the body. 
 | State | event 38 `ECG_STATE`: 1 recording, 2 finished, 3 finger lifted, 4 no finger, 5 charger |
 | Refused with | `REFUSED_CHARGING`, `FRAME_ON_SKIN`, `NO_SENSOR`, `BUSY` |
 | CSV | `seconds,microvolts,microvolts_without_hum,wrist`: as the band sent it, cleaned, and `left`, `right` or empty. Both signals are wrist minus finger: for `right`, change the sign to get lead I |
-| Hum filter | `remove_hum()` in Python, `removeHum()` in Dart. Not in the JavaScript SDK |
+| Hum filter | `remove_hum()` in Python, `removeHum()` in Dart and in JavaScript (`sdk/js/ecg.js`) |
 
 ```python
 async for block in band.ecg(30):      # microvolts, 32 at a time

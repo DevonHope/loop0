@@ -12,6 +12,8 @@ cd sdk/dart && dart pub get && dart test   # the Dart SDK comes with Flutter
 cd app/phone && flutter test               # every screen, against the firmware core
 ```
 
+With gcc, you need version 12 or newer. If your default one is older, run `make CC=gcc-12`. On Windows, run the tests in WSL.
+
 What each test does: [testing.md](testing.md). GitHub runs them with every change.
 
 Finished files for every chip, nothing to build: [`firmware/ready-to-flash`](../firmware/ready-to-flash).
