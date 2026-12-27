@@ -64,7 +64,7 @@ The 120 mAh cell: 12 days likely, 8 at worst, by calculation from the datasheets
 | Charger pack logic | 839 |
 | GreenPAK chip file, and its programmer | 93 and 1,094 |
 
-The phone app adds 90 tests: every screen on five phone sizes, and the whole app against the band's firmware. The Dart SDK adds 36. The band firmware (168 KB of 1,952 KB)
+The phone app adds 93 tests: every screen on five phone sizes, and the whole app against the band's firmware. The Dart SDK adds 36. The band firmware (168 KB of 1,952 KB)
 and the charger firmware compile for their chips.
 
 They show that the code does what was meant, not that the band is accurate.

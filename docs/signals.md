@@ -21,7 +21,7 @@ Ambiq says itself that nsx-physiokit was only compiled, never run on a board, an
 | Pulse | Our own method on the whole wave, after the motion filter |
 | Variability | Ambiq's beat finder and formulas, once a minute: RMSSD, SDNN, pNN50. Beats found at the wrong moment are left out by our own filter, and so is a real beat that comes early: the numbers are about the normal beats. No number while moving, above 150 bpm, or when it disagrees with our own pulse by more than 5 % |
 | Asleep | A published rule ([van Hees and others, 2015](https://doi.org/10.1371/journal.pone.0142533)): the arm's angle has not turned by more than 5 degrees for 5 minutes, and there is a pulse. Tilt from Ambiq's code |
-| The night | `night()` in both SDKs: time asleep, middle RMSSD, lowest resting pulse |
+| The night | `night()` in all three SDKs: time asleep, middle RMSSD, lowest resting pulse |
 
 ## What the tests show
 | Test, made-up signals | Result |

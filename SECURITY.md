@@ -6,6 +6,6 @@ reproduce it and what it could lead to. You will get an answer within a week.
 
 In scope: the Bluetooth interface, the data on the band and the phone, and debug access.
 
-Known gap: the band has no update over Bluetooth yet. Do not hand out bands before it has one.
+Known gap: the update over Bluetooth has only run on a computer. Do not hand out bands before it has worked on a real one.
 
 **Safety problems with the electrodes, the battery or the charger are not secret.** Open an issue for those.
