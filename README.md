@@ -265,3 +265,5 @@ this is critical for building foundational health models, so open hardware with 
 all of us.
 
 — Het
+
+More of what I build: [hetbhavsar.com](https://hetbhavsar.com)
