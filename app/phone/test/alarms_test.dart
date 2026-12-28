@@ -23,6 +23,30 @@ int unix(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
 /// what the band holds: minute:days of each
 String held(FakeBand r) => [for (var i = 1; i < r.list.length; i += 4) '${r.list[i] | r.list[i + 1] << 8}:${r.list[i + 2]}'].join(' ');
 
+/// The contrast of every text on the screen, from the colours it is given: its own, and that of the nearest surface behind it.
+List<double> contrasts(WidgetTester t) {
+  final all = <double>[];
+  for (final e in find.byType(RichText).evaluate()) {
+    final text = e.widget as RichText;
+    if (text.text.toPlainText().trim().isEmpty) continue;
+    Color? behind;
+    e.visitAncestorElements((a) {
+      final c = switch (a.widget) {
+        ColoredBox(:final color) => color,
+        DecoratedBox(decoration: BoxDecoration(:final color?)) => color,
+        Material(:final color?) => color,
+        _ => null,
+      };
+      if (c != null && c.a == 1) behind = c;
+      if (a.widget case Opacity(:final opacity) when opacity < 1) all.add(0); // paler than its colour says
+      return behind == null;
+    });
+    final ink = text.text.style!.color!, l = [ink.computeLuminance(), behind!.computeLuminance()]..sort();
+    all.add(ink.a < 1 ? 0 : (l[1] + .05) / (l[0] + .05));
+  }
+  return all;
+}
+
 void main() {
   late Directory home;
   setUp(() => home = Directory.systemTemp.createTempSync('loop0_alarms'));
@@ -283,7 +307,9 @@ void main() {
         await showScreen(t, m, const AlarmsScreen(), 'alarms-$name');
         await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
         await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
-        await expectLater(t, meetsGuideline(textContrastGuideline));
+        expect(contrasts(t), everyElement(greaterThanOrEqualTo(4.5)));
+        // read from the drawn letters. At normal size they are so thin that Linux smooths them to a lighter grey than they have
+        if (scale > 1) await expectLater(t, meetsGuideline(textContrastGuideline));
         await t.runAsync(() => m.setAlarms([for (var i = 0; i < 8; i++) Alarm(400 + i, days: i.isEven ? 127 : 85)]));
         await showScreen(t, m, const AlarmsScreen(), 'alarms-$name-eight');
         final full = find.widgetWithText(BigButton, 'The band holds 8 alarms');
