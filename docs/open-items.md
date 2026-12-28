@@ -54,7 +54,7 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 - **Restart from the phone** works only on a band with the update service, so not with `band.hex`. That would need a command of its own in the protocol. It has only run on a computer.
 - Deep sleep: the battery estimate depends on it, and it has never run on a chip.
 - **Update over Bluetooth** has only run on a computer. Try it on a board first: a power cut in the middle, and a firmware whose radio does not start.
-- **Variability in noisy light** still reads too high. The new filter for mistimed beats has only met made-up signals, not the real wrist data that showed the error ([#4](https://github.com/Het-Bhavsar/loop0/issues/4)).
+- **Variability in noisy light** still reads too high. On real wrist data, one person asleep with another band's sensor, 10 of 428 readings were more than twice too high, 37 of 455 without the new filter ([LeonardSEO's test](https://github.com/Het-Bhavsar/loop0/pull/5#issuecomment-8145256469)). More people and our own sensor are still to come.
 - Breathing rate.
 - How hard a double tap must be: set it on a real band.
 - Try pulse, variability and sleep on people, beside a chest strap, still and moving.

@@ -11,6 +11,11 @@
 </p>
 
 <p align="center">
+  <a href="https://certification.oshwa.org/in000109.html"><img src="docs/images/oshw-certification-mark-IN000109.svg" alt="OSHW certification mark, UID IN000109" width="180"></a>
+  <br><sub>Version E7B</sub>
+</p>
+
+<p align="center">
   <a href="docs/start-here.md">Start here</a> ·
   <a href="#why">Why</a> ·
   <a href="#inside">Inside</a> ·
@@ -247,6 +252,9 @@ Copyright 2026 Het Bhavsar.
 
 You may build, change and sell it. If you do, publish your changes to the hardware under the same licence and keep the notices. The name
 LOOPØ is not part of the licence. Other people's work in here: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+**Certified open source hardware:** [OSHWA IN000109](https://certification.oshwa.org/in000109.html), 28 December 2026. The certificate is for version E7B, [as published on 25 December](https://github.com/Het-Bhavsar/loop0/tree/d0b037a). E8 is open under the same licences and does not have its own certificate yet.
+It says that the design is open, not that the band is safe or accurate.
 
 LOOPØ is not made by, linked to or approved by WHOOP. WHOOP is a trademark of WHOOP, Inc.
 

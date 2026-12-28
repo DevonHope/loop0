@@ -1,10 +1,13 @@
 # What changed
 
-## Next
+## Phone app and pages, 28 December 2026
 
 | Before | Now | From |
 |---|---|---|
-| The app could restart the band only as part of an update | "Restart the band" on the Band page. Only for a band with the update service. Tested on a computer, not on a real band | aL0NEW0LF (#9) |
+| The app could restart the band only as part of an update | "Restart the band" on the Band page. Only for a band with the update service. Tested on a computer, not on a real band | aL0NEW0LF (#9, #11) |
+| Nobody had tried the new variability filter on real wrist data | [Tried](https://github.com/Het-Bhavsar/loop0/pull/5#issuecomment-8145256469) on 583 stretches of 40 seconds of sleep, one person, another band's sensor: readings more than twice too high went from 37 to 10 | LeonardSEO (#4) |
+| You needed a program to look into the boards | Two boards and the processor sheet open in the browser, from the README | SunboX (#10) |
+| | Version E7B is certified open source hardware: [OSHWA IN000109](https://certification.oshwa.org/in000109.html) | |
 
 ## Firmware 0.12.1, 28 December 2026
 
@@ -20,7 +23,7 @@ Fixes from people who read and tested E8. Thank you. Tested on a computer, not o
 | The four protocol files had to be changed by hand | [`protocol/generate.py`](protocol/README.md) writes them from one file | aL0NEW0LF asked for it (#7) |
 | A test on Linux stopped before it could report, and nothing ran the tests on GitHub | Both already in E8 | dnerever sent both first (#2, #3) |
 
-Still open: how much of the error on real wrist data the new filter removes. In very noisy light the variability still reads too high.
+Still open: in very noisy light the variability still reads too high.
 
 Corrected in the docs: the 15 % of radio power given for a soaked band is for one that is damp with sweat. When it is very wet, about 8 % gets out, simulated.
 

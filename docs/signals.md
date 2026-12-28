@@ -34,7 +34,7 @@ Ambiq says itself that nsx-physiokit was only compiled, never run on a board, an
 | Ambiq's sleep model: our inputs and answers against Ambiq's own code | the same, to the last digit |
 
 ## Not proven
-- **Variability on real wrist data.** The light code was run on recordings from another band, and a few minutes read more than twice too high ([#4](https://github.com/Het-Bhavsar/loop0/issues/4)). The filter for mistimed beats came after that and has not been tried on them.
+- **Variability on real wrist data** has met one person only. [LeonardSEO ran our code](https://github.com/Het-Bhavsar/loop0/pull/5#issuecomment-8145256469) on recordings from another band: 583 stretches of 40 seconds, asleep, against that band's strap. With the filter for mistimed beats, 10 of 428 readings are more than twice too high, 37 of 455 without it. The middle error is 3.7 ms, 4.6 without. In 7 of the 10 the comparison itself is weak. Our own sensor, movement and more people are still to come.
 - **Real wrists.** Real motion noise is not a clean copy of the movement. Expect much worse than 1.6 bpm until it is tried with a chest strap beside it.
 - **Lying still but awake counts as sleep.** So does any still arm with a pulse.
 - **Ambiq's sleep model** scored [92.2 %](https://ambiqai.github.io/sleepkit/detection-comparison/) when Ambiq checked the file again, not the [95.9 %](https://ambiqai.github.io/sleepkit/zoo/detect/) on its page, and it found 83 % of the sleep. On our made-up nights it said "awake" throughout.

@@ -15,6 +15,7 @@ No band yet? On the first screen, tap "Look around with a made-up one". The app 
 |---|---|
 | `lib/model/ble_radio.dart` | Bluetooth. The only file that knows about the radio |
 | `lib/model/app_model.dart` | Connection, download, alarm, live pulse, ECG |
+| `lib/model/update_model.dart` | New software for the band, and its restart |
 | `lib/model/store.dart` | Files on the phone: minutes, ECGs, settings |
 | `lib/model/history.dart` | Days, nights and scores from the stored minutes |
 | `lib/model/exports.dart` | CSV, and the ECG page (PDF, 25 mm/s, 10 mm/mV) |

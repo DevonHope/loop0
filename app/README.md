@@ -25,7 +25,7 @@ The first ten were taken on a simulated iPhone and an Android emulator, the othe
 - **Sleep stages**, a rough estimate: 63 of 100 minutes match a sleep lab, on recordings from another watch ([how](../docs/sleep-and-rhythm.md))
 - **Blood oxygen** on request, as an estimate without calibration ([why](../docs/blood-oxygen.md))
 - **ECG**, 30 seconds, upright on either wrist, mains hum taken out. Share it as a page for a doctor (PDF, 25 mm/s) or as numbers
-- **Wake-up buzz**, find my band, battery
+- **Wake-up buzz**, find my band, restart the band, battery
 - **Your data**: every minute and the raw signals as CSV. Delete it all with one button
 
 To run it, with or without a band: [`phone/README.md`](phone/README.md).
