@@ -43,7 +43,7 @@
 | Days of data without a phone | About 14 | About 23 days of raw signals, by calculation | Counted, not run |
 | Raw signals for the user | **No** | Yes, in all three SDKs | |
 | Update over Bluetooth | Yes | **Written, tested on a computer, not yet over a radio** | |
-| Restart from the phone | Yes | **Written, tested on a computer, not yet over a radio** | Only with the update service, so not with `band.hex` |
+| Restart from the phone | Yes | **Written, tested on a computer, not yet over a radio** | Without the update service only in firmware newer than 0.12.2 |
 | NFC | A second antenna, use not public | **No** | |
 | GPS, microphone, screen | No | No | |
 | **Body** | | | |

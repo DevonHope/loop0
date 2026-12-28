@@ -216,6 +216,24 @@ async def a_hang(w):
     return 'dark after a second, restarted after four, pairing and log kept, the phone sets the clock again'
 
 @case
+async def restart_command(w):
+    """the phone asks for it: refused when it must not be, then the answer comes first, and minutes and pairing stay"""
+    await w.world('wear', 1); await w.world('battery', 20); await w.world('skip', 60)
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0); await fails('BUSY', b.restart()); await w.world('battery', 60); await w.world('skip', 600)
+        k = asyncio.create_task(b.spo2()); await asyncio.sleep(5 / w.speed); await fails('BUSY', b.restart()); assert await k, b.spo2_end
+        assert (await w.status())['restarts'] == 0; before = {r.index: r.time for r in await b.sync()}; up = (await b.info()).uptime_s
+        await b.restart()   # comes back only when the band has answered
+        for _ in range(200):
+            if w.restarts: break
+            await asyncio.sleep(.02)
+        assert w.restarts == ['the RESTART command'], w.restarts; await fails('DISCONNECTED', b.info())
+    async with loop0.Band(w.phone()) as c: i = await c.info(); after = {r.index: r.time for r in await c.sync()}
+    assert up > 600 > 60 > i.uptime_s and i.time < T0, (up, i); assert len(before) >= 10 and before.items() <= after.items(), (before, after)
+    await healthy(w, restarts=1, dog=0, pak=0, bond=1)
+    return f'refused under 30 % and during a reading, then one restart. All {len(before)} minutes and the pairing stay'
+
+@case
 async def damaged_minutes(w):
     """seven damaged minutes at the start of the log, then a restart: every other minute still reaches the phone, and the numbers go on"""
     await w.world('wear', 1); await w.world('skip', 3)
@@ -258,6 +276,7 @@ async def run(names):
     conf = (HERE / '../app/prj.conf').read_text(); k = (HERE / '../app/Kconfig').read_text(); h = (HERE / 'whole/whole.h').read_text(); val = lambda n: int(re.search(rf'#define CONFIG_{n} (\d+)', h)[1])
     for n in ('BT_PERIPHERAL_PREF_LATENCY', 'BT_PERIPHERAL_PREF_TIMEOUT'): assert f'CONFIG_{n}={val(n)}\n' in conf + '\n', n
     for n in ('LOOP0_CHARGE_MA', 'LOOP0_CHARGE_MV'): assert re.search(rf'config {n}\n(?:\t.*\n)*?\tdefault {val(n)}\n', k), n
+    assert 'CONFIG_REBOOT=y\n' in conf, 'the plain build has no restart of its own'
     todo = [c for c in CASES if not names or c.__name__ in names]; gate = asyncio.Semaphore(min(6, os.cpu_count() or 2)); bad = 0
     async def one(c):
         nonlocal bad

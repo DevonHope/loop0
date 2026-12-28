@@ -189,6 +189,12 @@ class Band:
     async def show_battery(self):
         await self.request(p.Cmd.SHOW_BATTERY)
 
+    async def restart(self):
+        """The band answers, then starts again half a second later, and the link ends. Connect again, and set the time and the alarm: it forgets both.
+        Minutes, raw signals and pairing stay. An update that waits goes in, and one still on trial goes out again.
+        Raises BandError: BUSY during a reading, and for a band with the update service also under 30 % battery off the charger. UNKNOWN from firmware 0.12.2 or older."""
+        await self.request(p.Cmd.RESTART)
+
     async def _events(self, start, stop, kinds, what=None):
         """(kind, payload, events lost just before it), until you close the band. Only `kinds` are handed over.
         Raises BandError DISCONNECTED when the link is lost, and TIMEOUT when none of `kinds` arrives for the idle time."""

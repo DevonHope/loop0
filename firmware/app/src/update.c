@@ -10,6 +10,9 @@ void update_tick(uint32_t now, bool phone) {
     ARG_UNUSED(now);
     ARG_UNUSED(phone);
 }
+bool update_may_restart(void) {
+    return true;
+}
 #else
 #include <zephyr/dfu/mcuboot.h>
 #include <zephyr/logging/log.h>
@@ -22,6 +25,9 @@ static lp0_dev_t *dev;
 static bool ok_to_start(void) { /* a swap that dies half way goes on at the next start, but only if there is power for one */
     bool power = (dev->info.flags & LP0_FLAG_CHARGING) || dev->info.battery_pct >= 30;
     return power && !dev->safety->ecg_phase && !dev->spo2_on;
+}
+bool update_may_restart(void) {
+    return ok_to_start();
 }
 static enum mgmt_cb_return asked(uint32_t event, enum mgmt_cb_return before, int32_t *rc, uint16_t *group, bool *stop, void *data,
                                  size_t n) {

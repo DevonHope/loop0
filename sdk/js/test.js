@@ -20,6 +20,7 @@ const uv = pg.flatMap((x) => x.ecg), lt = pg.flatMap((x) => x.ppg), tone = pg.fl
 await assert.rejects(b.haptic(0), (e) => e instanceof BandError && e.code === 'BAD_ARGUMENT'); assert.equal(b.damaged, 0); b.close();
 const c = await new Band(new Sim(20, true)).connect(); await assert.rejects(c.startEcg(5), (e) => e.code === 'REFUSED_CHARGING'); await assert.rejects(c.spo2(), (e) => e.code === 'REFUSED_CHARGING'); c.close();
 const w = await new Band(new Sim(20, false, true)).connect(); await assert.rejects(w.startEcg(5), (e) => e.code === 'FRAME_ON_SKIN'); w.close();
+const rs = await new Band(new Sim(20)).connect(), left = new Promise((ok) => rs.addEventListener('disconnect', ok, { once: true })); await rs.restart(); await left; await assert.rejects(rs.info(), (e) => e.code === 'DISCONNECTED'); // answered first, then the link ends
 const ex = JSON.parse(readFileSync(new URL('../sleep_stages.json', import.meta.url))), made = ex.log.map(([time, hr_x10, flags]) => ({ time, hr_x10, flags, rmssd_ms: 0 })); // the same stages as the Python SDK
 assert.deepEqual(stages(made), ex.stages); assert.equal(stages(made.slice(0, 30)), null); assert.equal(stages(made.map((x, i) => (i % 2 ? { ...x, hr_x10: 0 } : x))), null);
 const nb = await new Band(new Sim(20, false, false, [ex.band_night.now, 2, 0], { LOOP0_NIGHT: '1' })).connect(), nr = (await nb.sync()).filter((x) => x.time >= ex.band_night.now - 86400); nb.close(); // a night through the band's own code

@@ -70,4 +70,10 @@ async def main():
         try:
             async for _ in b.ecg(5): raise SystemExit("ECG ran with the frame on the wrist")
         except BandError as e: assert e.code == "FRAME_ON_SKIN"; print("python: ECG with the frame on the wrist is refused")
+    async with Band(SimTransport(SIM, speed=20)) as b:
+        await b.restart()      # answered first, then the link ends
+        try:
+            for _ in range(100): await b.info(); await asyncio.sleep(.02)
+            raise SystemExit("the band did not restart")
+        except BandError as e: assert e.code in ("DISCONNECTED", "LINK_FAILED"), e; print("python: a restart ends the link")
 asyncio.run(main()); print("python SDK: all passed")

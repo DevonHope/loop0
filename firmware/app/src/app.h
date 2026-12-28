@@ -21,6 +21,7 @@ bool imu_double_tap(void); /* true once per double tap on the band */
 /* firmware update over the radio */
 void update_init(lp0_dev_t *dev); /* does nothing in a build without the boot loader */
 void update_tick(uint32_t now_ms, bool phone); /* keeps a new firmware once it works with the phone */
+bool update_may_restart(void); /* false while a restart could swap firmware without the power for it */
 /* charger and LED supply */
 int power_init(void);
 bool power_charging(void);

@@ -179,6 +179,7 @@ static void restart(const char *why) {
     execv(args[0], args);
     die("start again: %s", strerror(errno));
 }
+_Noreturn void sys_reboot(int type) { MUST(type == SYS_REBOOT_WARM && held == 1, "a restart in the middle of something"); restart("the RESTART command"); abort(); }
 /* ---------- the phone's side of the wire */
 static void put(const void *b, size_t n) {
     for (const uint8_t *p = b; n;) {

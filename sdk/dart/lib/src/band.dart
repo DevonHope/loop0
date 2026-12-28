@@ -244,6 +244,11 @@ class Band {
   ]);
 
   Future<void> showBattery() => request(Cmd.showBattery);
+
+  /// The band answers, then starts again half a second later, and the link ends. Connect again, and set the time and the alarm: it forgets both.
+  /// Minutes, raw signals and pairing stay. An update that waits goes in, and one still on trial goes out again.
+  /// Throws BUSY during a reading, and for a band with the update service also under 30 % battery off the charger. UNKNOWN from firmware 0.12.2 or older.
+  Future<void> restart() => request(Cmd.restart);
   Future<void> stream(int bits) => request(Cmd.stream, [bits]);
 
   /// Start with nothing on the metal pad in the band's side, then rest a finger on it within 10 s. Watch [EcgSamples] and [EcgStateEvent].

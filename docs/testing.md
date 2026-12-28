@@ -6,7 +6,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 ## The whole band, from pairing to an update
 
 `firmware/tests/whole_band.c` runs every file of the band's firmware, unchanged, on made-up chips, a made-up radio and a made-up wearer.
-`journey.py` lives through 15 stories with it. The phone app has six more of its own, on the same band.
+`journey.py` lives through 16 stories with it. The phone app has seven more of its own, on the same band.
 
 | Story | What came out |
 |---|---|
@@ -27,17 +27,17 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 | The memory full of rubbish | One restart and no more, all 10 minutes still there |
 | Charging | 10 mA while the pack looks for metal, then 50 mA |
 | Update over Bluetooth, from the app | Goes on after a lost link, is tried, kept, and thrown out by itself if it hangs |
-| Restart from the app | Pairing and stored minutes stay, the app sets the alarm again and it rings on time. Refused under 30 % battery off the charger |
+| Restart from the app, over the update service or with the `RESTART` command | Pairing and stored minutes stay, the app sets the alarm again and it rings on time. Refused during a reading, and under 30 % battery off the charger if the band has the update service |
 
 ## The parts
 
 | Part | Test | Result |
 |---|---|---|
-| Firmware core | 137,348 checks, 400,000 random messages | pass |
+| Firmware core | 137,354 checks, 400,000 random messages | pass |
 | Light sensor driver | 944,355 checks against a model of the chip, with a fault at every step | pass |
 | Memory driver and raw log | 381,276 checks, 400 power cuts | nothing stored was lost |
 | Pulse, variability, motion cancelling, sleep | 148,547 checks | pass |
-| Double tap, charging, radio, update rules | 404 bus faults, 37, 905 and 3,701 checks | pass |
+| Double tap, charging, radio, update rules | 404 bus faults, 37, 913 and 4,509 checks | pass |
 | Update | MCUboot's own code, about 2,000 power cuts, one at every step | the band always starts |
 | Charger pack | 839 checks with the simulated coils | pass |
 | GreenPAK | 252 places where a wrong bit matters, 1,094 checks of the programmer | every wrong bit is noticed |

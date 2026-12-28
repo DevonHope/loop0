@@ -51,6 +51,15 @@ class FakeBand implements BandRadio {
   /// commands that take long the next time, and may then fail in the library
   final Map<int, Completer<void>> late = {};
 
+  /// commands the band refuses, and with which status
+  final Map<int, int> refuses = {};
+
+  /// what the band does half a second after the command to restart
+  late void Function() onRestart = () {
+    restart();
+    lose();
+  };
+
   /// record numbers that get lost: how often
   final Map<int, int> loses = {};
 
@@ -138,7 +147,13 @@ class FakeBandLink implements BandLink {
     if (r.silent.contains(f.kind)) return;
     if (r.late.remove(f.kind) case final w?) await w.future;
     void ok([List<int> p = const []]) => scheduleMicrotask(() => on?.call(Frame(f.kind | replyBit, f.seq, Uint8List.fromList([0, ...p])).encode()));
+    if (r.refuses[f.kind] case final s?) {
+      return scheduleMicrotask(() => on?.call(Frame(f.kind | replyBit, f.seq, Uint8List.fromList([s])).encode()));
+    }
     switch (f.kind) {
+      case Cmd.restart:
+        ok();
+        Timer(const Duration(milliseconds: 5), r.onRestart);
       case Cmd.getInfo:
         final i = Info(
           protocol: r.protocol,

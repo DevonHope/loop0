@@ -42,6 +42,8 @@ static int64_t start_at; /* uptime when the case begins */
 static bool temp_dead;
 static int flash_changes;
 static uint8_t replies[256];
+static int64_t restart_asked = -1; /* when */
+static bool may_restart = true;
 static void (*script)(void); /* called every 40 ms, before the band's turn */
 static jmp_buf out;
 /* time */
@@ -179,6 +181,13 @@ bool ble_forget(void) { return ++forgot; }
 void ble_tick(void) {}
 void update_init(lp0_dev_t *d) { (void)d; }
 void update_tick(uint32_t now, bool phone) { (void)now, (void)phone; }
+bool update_may_restart(void) { return may_restart; }
+_Noreturn void sys_reboot(int type) {
+    CHECK(type == SYS_REBOOT_WARM && restart_asked >= 0, "a restart nobody asked for");
+    CHECK(ms - restart_asked >= LP0_RESTART_MS && ms - restart_asked <= LP0_RESTART_MS + 80, "%d ms after the answer", (int)(ms - restart_asked));
+    CHECK(!supply && !chip_on, "the light goes out first");
+    longjmp(out, 1);
+}
 void ble_standard(uint16_t b, uint8_t p) { (void)b, (void)p; }
 void ble_send(lp0_dev_t *d, const uint8_t *f, size_t n) {
     (void)d, (void)n;
@@ -465,6 +474,29 @@ static void missing(void) { /* the sensor was never there */
         END;
     }
 }
+static void restart_asked_for(void) {
+    if (AT(10))
+        skin = true;
+    if (AT(60)) {
+        phone(LP0_CMD_SPO2_START, NULL, 0);
+        phone(LP0_CMD_RESTART, NULL, 0);
+        CHECK(replies[LP0_CMD_RESTART] == LP0_ST_BUSY, "not during a reading: %d", replies[LP0_CMD_RESTART]);
+        phone(LP0_CMD_SPO2_STOP, NULL, 0);
+        may_restart = false;
+        phone(LP0_CMD_RESTART, NULL, 0);
+        CHECK(replies[LP0_CMD_RESTART] == LP0_ST_BUSY, "not while a waiting update has too little power");
+        may_restart = true;
+    }
+    if (AT(100)) {
+        CHECK(chip_on && supply, "worn, and running on after two refusals");
+        phone(LP0_CMD_RESTART, NULL, 0);
+        CHECK(replies[LP0_CMD_RESTART] == LP0_ST_OK, "restart refused: %d", replies[LP0_CMD_RESTART]);
+        restart_asked = ms;
+    }
+    if (AT(100.4))
+        phone(LP0_CMD_RESTART, NULL, 0); /* a second one does not put it off */
+    CHECK(ms < 102000, "no restart came");
+}
 static int play(const char *t, void (*s)(void)) {
     fflush(stdout);
     pid_t p = fork();
@@ -487,7 +519,7 @@ static int play(const char *t, void (*s)(void)) {
 int main(void) {
     int bad = play("table", table) + play("ECG from rest", ecg_from_rest) + play("watched", watched) + play("charger", charger) + play("put on the pack", put_on_pack) +
               play("broken sensor", broken) + play("missing sensor", missing) + play("motor and lights", drivers) + play("charging heat", hot_or_blind) + play("minute on the pack", minute_on_pack) +
-              play("motion stream", motion_stream) + play("forget the phone", forget) + play("clock after 49.7 days", clock_wrap);
-    printf("main loop: %d of 13 cases failed\n", bad);
+              play("motion stream", motion_stream) + play("forget the phone", forget) + play("clock after 49.7 days", clock_wrap) + play("restart", restart_asked_for);
+    printf("main loop: %d of 14 cases failed\n", bad);
     return bad != 0;
 }

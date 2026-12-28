@@ -35,6 +35,7 @@ int main(void) {
         CHECK(ask(UP, 512), "one that has begun may end");
         lights = true;
         CHECK(ask(RESET, 0) == want && lights == !want, "restart, with the light off first");
+        CHECK(update_may_restart() == want, "the RESTART command follows the same rule");
     }
     update_tick(29999, true); CHECK(!writes, "on trial for 30 s");
     update_tick(60000, false); update_tick(4000000000u, false); CHECK(!writes, "never kept without a paired phone: MCUboot brings the old one back");

@@ -196,6 +196,8 @@ struct img_mgmt_upload_check { struct img_mgmt_upload_req *req; };
 void mgmt_callback_register(struct mgmt_callback *c);
 bool boot_is_img_confirmed(void);
 int boot_write_img_confirmed(void);
+#define SYS_REBOOT_WARM 0
+_Noreturn void sys_reboot(int type);
 /* Ambiq's library: the memory that is switched off */
 #define SRAM_BASEADDR 0x10000000u
 #define TCM_MAX_SIZE 0x60000u

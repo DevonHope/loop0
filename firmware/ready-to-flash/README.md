@@ -19,7 +19,7 @@ shasum -a 256 -c SHA256SUMS
 ```
 
 ## Band
-Which file? **Take `band.hex` if you build your own band.** The app cannot restart a band with it, only one with the update service. `band_with_update.hex` accepts updates only when they are signed with the key of this
+Which file? **Take `band.hex` if you build your own band.** The app cannot restart a band with this version of it. Newer firmware can, and so can a band with the update service. `band_with_update.hex` accepts updates only when they are signed with the key of this
 project, so your own changes would need the cable or [your own key](../../docs/build-and-test.md#with-update-over-bluetooth).
 
 Connect the J-Link to the SWD test pads on the main board: SWDIO, SWCLK, GND and 1.8 V as the reference voltage. Then:

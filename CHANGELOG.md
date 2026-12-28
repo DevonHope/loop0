@@ -1,5 +1,11 @@
 # What changed
 
+## Next
+
+| Before | Now | From |
+|---|---|---|
+| The app could not restart a band without the update service, so none with `band.hex` | A new command, `RESTART`, in the firmware and all three SDKs. "Restart the band" in the app now works for both kinds. The files to flash do not have it yet. Tested on a computer, not on a real band | aL0NEW0LF (#9) |
+
 ## Firmware 0.12.2, 29 December 2026
 
 Two faults that could lose stored data are fixed, also in the finished [files to flash](firmware/ready-to-flash). Tested on a computer, not on a real band.

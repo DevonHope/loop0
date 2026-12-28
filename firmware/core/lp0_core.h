@@ -119,6 +119,7 @@ typedef struct lp0_dev {
     int (*spo2)(struct lp0_dev *d, bool on); /* red and infrared light on or off. NULL = not there */
     bool spo2_on;                            /* asked for by the phone; lp0_spo2_tick (lp0_health.h) ends it */
     void (*set_time)(struct lp0_dev *d, uint32_t unix_s, int16_t tz_min);
+    int (*restart)(struct lp0_dev *d); /* start the band again in LP0_RESTART_MS. Not 0 = not now. NULL = cannot */
     bool (*room)(struct lp0_dev *d); /* may another data frame go out now? NULL = always */
     uint16_t frame_max; /* longest frame the link takes; 0 = no limit. Some phones allow 182 bytes, less than our longest */
     lp0_log_t *log;
@@ -136,6 +137,7 @@ typedef struct lp0_dev {
     uint8_t alarm_effect;
     bool alarm_on;
 } lp0_dev_t;
+#define LP0_RESTART_MS 500 /* time for the answer to reach the phone: ten meetings */
 uint16_t lp0_crc16(const uint8_t *d, size_t n);
 size_t lp0_frame(uint8_t *out, uint8_t type, uint8_t seq, const uint8_t *pl, uint8_t n);
 void lp0_event(lp0_dev_t *d, uint8_t type, const uint8_t *pl, uint8_t n);
