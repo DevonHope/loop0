@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop0/loop0.dart';
+import 'package:loop0_app/model/alarms.dart';
 import 'package:loop0_app/model/app_model.dart';
 import 'package:loop0_app/model/exports.dart';
 import 'package:loop0_app/model/history.dart';
@@ -370,7 +371,7 @@ void main() {
       expect((m.ecgStep, m.ecgTitle), (EcgStep.problem, 'The band is out of reach'));
       await m.stopEcg();
       await m.stopOxygen();
-      await m.setAlarm(on: true);
+      await m.setAlarms(const [Alarm(405)]);
       await m.stopAlarm();
       await m.refresh();
       await m.sync();

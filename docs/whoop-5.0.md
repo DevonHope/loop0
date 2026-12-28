@@ -33,7 +33,7 @@
 | 14 days | Yes | **About 12 days by calculation, 8 at worst. Not measured** | 120 mAh cell. Deep sleep never ran on a chip |
 | **Alerts** | | | |
 | Vibration | Yes | Designed, round motor as in WHOOP | |
-| Wake-up alarm at a time | Yes | `ALARM`, up to 8 days ahead, rings for a minute | The band forgets it after a reset. The app sends it again |
+| Wake-up alarm at a time | Yes | Up to 8, each with its days of the week. The band keeps them without the phone and rings for a minute | The band forgets them after a reset. The app sends them again |
 | Alarm by sleep goal or by recovery | Yes | **No** | The app would have to do it |
 | Double tap to stop the alarm or show the battery | Yes | In the firmware, simulated | Tune how hard to tap on a real band |
 | Buzz when the effort target is reached | Yes | **No** | The app can send `HAPTIC` |
@@ -54,6 +54,7 @@
 | Wear on arm or in clothing | Yes | **No** accessory | A sewn pocket would do |
 | **App** | | | |
 | Recovery, strain, sleep | Yes | Ready, Effort, Sleep: open formulas | Not tested against health outcomes |
+| Naps lower the sleep needed | [Yes](https://developer.whoop.com/docs/developing/user-data/sleep) | Yes, from an hour on ([rules](signals.md#nights-naps-and-days)) | Try the rules on people |
 | Sleep stages | Yes | Yes, a rough estimate | 63 of 100 minutes match a sleep lab, on another watch's recordings ([sleep-and-rhythm.md](sleep-and-rhythm.md)) |
 | Health age, coach, journal | Yes | **No** | |
 | Membership | Needed | None | |

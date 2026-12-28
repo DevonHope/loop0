@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop0/loop0.dart';
+import 'package:loop0_app/model/alarms.dart';
 import 'package:loop0_app/model/app_model.dart';
 import 'package:loop0_app/model/demo_radio.dart';
 import 'package:loop0_app/model/exports.dart';
@@ -13,6 +14,8 @@ import 'package:loop0_app/model/radio.dart';
 import 'package:loop0_app/model/store.dart';
 import 'package:loop0_app/screens/ready.dart';
 import 'package:loop0_app/words.dart';
+
+import 'fake_band.dart';
 
 final _began = DateTime.now();
 
@@ -177,7 +180,7 @@ void main() {
     test('live pulse, finding, alarm', () async {
       final r = FirmwareRadio(days: 1), m = await model(r);
       await m.pair('sim', r.band('sim'));
-      await m.setAlarm(on: true, minute: 405);
+      await m.setAlarms(const [Alarm(405)]);
       expect(m.alarmOnBand, isTrue);
       m.setLive(true);
       await until(() => (m.live.vitals?.confidence ?? 0) > 60 && m.live.wave.length == Live.length);
@@ -196,12 +199,12 @@ void main() {
       await m.pair('sim', r.band('sim'));
       await until(() => m.syncing == null);
       final t = fast().add(const Duration(minutes: 2));
-      await m.setAlarm(on: true, minute: t.hour * 60 + t.minute);
+      await m.setAlarms([Alarm(t.hour * 60 + t.minute)]);
       expect((m.alarmOnBand, m.alarmRings), (true, false));
       await until(() => m.alarmRings);
       await m.stopAlarm();
       await until(() => !m.alarmRings && m.alarmOnBand);
-      expect(m.nextAlarm.day, 24);
+      expect(m.nextAlarm!.day, 24);
       await Future<void>.delayed(const Duration(seconds: 1));
       expect(m.alarmRings, isFalse, reason: 'it does not start again');
     });
@@ -352,7 +355,7 @@ void main() {
       final r = FirmwareRadio(days: 1), m = await model(r);
       await m.pair('sim', r.band('sim'));
       await until(() => m.syncing == null && m.syncedAt != null);
-      await m.eraseBand();
+      expect(await m.eraseBand(), isNull);
       await m.sync();
       expect(m.store.minutes.length, 1440);
       final export = Directory('${home.path}/export')..createSync();
@@ -363,6 +366,35 @@ void main() {
       expect((m.hasBand, m.store.minutes.length, m.link), (false, 0, LinkState.none));
       expect((await model(r)).store.minutes, isEmpty);
     });
+  });
+
+  test('says empty only when minutes and raw signals are both gone', () async {
+    final b = FakeBand(unixOf(DateTime(2026, 12, 26, 12)))
+      ..off = 0
+      ..live(3);
+    final m = await model(b, clock: () => at(b.now));
+    await m.pair('x', b.band('x'));
+    await until(() => m.syncing == null && m.syncedAt != null);
+    expect(eraseWords(await m.eraseBand()), 'The band is empty.');
+    // the memory for raw signals can't, for one of the reasons there are; the minutes are gone all the same and get loaded from the start again
+    for (final (status, code, words) in [(Status.busy, 'BUSY', 'the band is busy'), (Status.noSensor, 'NO_SENSOR', 'may still be there')]) {
+      b.refuses[Cmd.rawErase] = status;
+      await m.store.set({'next': 3});
+      final said = await m.eraseBand();
+      expect(said, code);
+      expect(eraseWords(said), allOf(contains(words), isNot(contains('empty'))));
+      expect(m.store.settings['next'], 0);
+    }
+    // the link breaks between the two
+    b.refuses.clear();
+    b.onCommand = (k) => k == Cmd.rawErase ? throw StateError('gone') : null;
+    expect(eraseWords(await m.eraseBand()), contains('not certain'));
+    // nothing at all was deleted: an error, as before
+    b.onCommand = null;
+    b.refuses[Cmd.logErase] = Status.busy;
+    await m.store.set({'next': 3});
+    await expectLater(m.eraseBand(), throwsA(isA<BandError>().having((e) => e.code, 'code', 'BUSY')));
+    expect(m.store.settings['next'], 3);
   });
 
   group('the made-up band', () {
@@ -505,6 +537,7 @@ void main() {
   test('the alarm goes to the next time it is due', () async {
     var now = DateTime(2026, 12, 25, 6);
     final m = await model(DemoRadio(days: 1), clock: () => now);
+    await m.setAlarms(const [Alarm(405)]);
     expect(m.nextAlarm, DateTime(2026, 12, 25, 6, 45));
     now = DateTime(2026, 12, 25, 6, 45);
     expect(m.nextAlarm, DateTime(2026, 12, 26, 6, 45));

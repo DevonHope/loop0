@@ -179,6 +179,8 @@ int adpd4100_run(adpd4100_t *d, adpd4100_mode_t m) {
     if (m == ADPD4100_PPG_SPO2) /* which pin drives which colour there was never worked out */
         return ADPD4100_NONE;
 #endif
+    d->want = m;
+    d->sure = false;
     TRY(adpd4100_write(d, OPMODE, 0)); /* p.24: settings may change only in standby */
     if (m != d->mode)
         d->ecg_high = false; /* start each recording on the fine setting */
@@ -188,11 +190,13 @@ int adpd4100_run(adpd4100_t *d, adpd4100_mode_t m) {
     d->settle = ADPD4100_SPO2_SETTLE;
     d->agc_wait = m == ADPD4100_PPG_SPO2 ? 5 : ADPD4100_PPG_HZ;
     d->ecg_skip = ADPD4100_ECG_HZ / 4;
-    if (m == ADPD4100_STOP)
+    if (m == ADPD4100_STOP) {
+        d->sure = true;
         return 0;
+    }
     bool two = m == ADPD4100_PPG_ECG;
     uint16_t at = two ? SLOT(2) : SLOT(0);
-    uint32_t n = (uint32_t)lroundf(d->osc_hz / (two ? ADPD4100_ECG_HZ : ADPD4100_PPG_HZ));
+    uint32_t n = (uint32_t)lroundf(two ? d->osc_hz / ADPD4100_ECG_HZ : d->osc_hz * ADPD4100_SLOWER / ADPD4100_PPG_HZ);
     TRY(adpd4100_write(d, TS_FREQ, n & 0xFFFF));
     TRY(adpd4100_write(d, TS_FREQH, n >> 16));
     TRY(TABLE(d, at, ppg));
@@ -218,7 +222,9 @@ int adpd4100_run(adpd4100_t *d, adpd4100_mode_t m) {
     }
     TRY(adpd4100_write(d, FIFO_STATUS, 0x8000)); /* empty the buffer */
     TRY(adpd4100_write(d, INT_DATA, 0x0FFF));
-    return go(d, true);
+    TRY(go(d, true));
+    d->sure = true;
+    return 0;
 }
 static int slot_values(adpd4100_t *d, int s, uint32_t v[2]) { /* both channels from the same moment */
     uint8_t b[8];
@@ -250,6 +256,10 @@ static bool heart(adpd4100_t *d, uint32_t raw) { /* false = the setting must cha
 int adpd4100_poll(adpd4100_t *d) {
     uint16_t st;
     uint32_t v[2];
+    if (!d->sure) { /* a command got lost: red light that should be off could still be on */
+        int e = adpd4100_run(d, d->want);
+        return e ? e : ADPD4100_LOST;
+    }
     if (d->mode == ADPD4100_STOP)
         return 0;
     bool two = d->mode == ADPD4100_PPG_ECG;
@@ -293,7 +303,8 @@ int adpd4100_poll(adpd4100_t *d) {
         for (int i = 0; i < n; i++) /* p.21: bits 15-8, 7-0, 23-16 */
             if (!heart(d, (uint32_t)b[3 * i + 2] << 16 | (uint32_t)b[3 * i] << 8 | b[3 * i + 1])) {
                 d->ecg_high = true;
-                return adpd4100_run(d, d->mode);
+                int e = adpd4100_run(d, d->mode);
+                return e ? e : ADPD4100_LOST; /* the start again costs samples */
             }
     }
     return 0;
@@ -327,7 +338,7 @@ int adpd4100_ecg_uv(adpd4100_t *d, int16_t *uv, int max) {
     return n;
 }
 static int look(adpd4100_t *d) { /* a short run of the touch test when no recording is on */
-    adpd4100_mode_t was = d->mode;
+    adpd4100_mode_t was = d->want;
     int e = adpd4100_run(d, ADPD4100_PPG_ECG);
     for (int i = 0; !e && i < 8; i++) {
         d->bus.sleep_ms(d->bus.ctx, 40);
@@ -371,10 +382,13 @@ static int agc3(adpd4100_t *d) { /* a change of current in the middle would spoi
         return 0;
     d->led = g, d->tone_led[0] = r, d->tone_led[1] = i;
     d->agc_wait = 3;
+    d->sure = false;
     TRY(go(d, false));
     TRY(light(d, SLOT(0)));
     TRY(tones(d));
-    return go(d, true);
+    TRY(go(d, true));
+    d->sure = true;
+    return 0;
 }
 int adpd4100_agc(adpd4100_t *d) {
     if (d->mode == ADPD4100_PPG_SPO2)
@@ -390,9 +404,12 @@ int adpd4100_agc(adpd4100_t *d) {
         return 0;
     d->led = c;
     d->agc_wait = 2 * ADPD4100_PPG_HZ;
+    d->sure = false;
     TRY(go(d, false));
     TRY(light(d, SLOT(0)));
-    return go(d, true);
+    TRY(go(d, true));
+    d->sure = true;
+    return 0;
 }
 int adpd4100_tune(adpd4100_t *d) { /* p.30: the best start gives the largest reading. Whole microseconds first, then 31.25 ns steps */
     uint16_t best = 0;

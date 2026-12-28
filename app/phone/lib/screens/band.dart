@@ -8,9 +8,9 @@ import '../model/update_model.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../words.dart';
+import 'alarms.dart';
 import 'data.dart';
 import 'pair.dart';
-import 'sleep.dart' show chooseAlarm;
 import 'today.dart' show open;
 import 'update.dart';
 
@@ -137,42 +137,14 @@ class _BandScreenState extends State<BandScreen> {
         ),
         Side(
           top: 10,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: Gap.button),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Tone.line)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Tap(
-                    label: 'Wake-up buzz at ${clockMinutes(m.alarmMinute)}. Change the time',
-                    onTap: () => chooseAlarm(context),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: Gap.button - 1),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Buzz to wake me at ${clockMinutes(m.alarmMinute)}', style: Type.body(16, 21)),
-                          if (m.alarmOn && !m.alarmOnBand)
-                            Text('Not on the band yet. It goes there when connected', style: Type.body(13, 18, color: Tone.soft))
-                          else if (m.alarmOn)
-                            Text('Tap the band twice to stop it', style: Type.body(13, 18, color: Tone.soft)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                CheckBoxMark(
-                  on: m.alarmOn,
-                  label: 'Buzz to wake me at ${clockMinutes(m.alarmMinute)}',
-                  onTap: () => m.setAlarm(on: !m.alarmOn),
-                ),
-              ],
-            ),
-          ),
+          child: ListRow(text: 'Buzz to wake me', trailing: _wordAndArrow(alarmWords(m.nextAlarm)), onTap: () => open(context, const AlarmsScreen())),
         ),
+        if (m.alarmOn)
+          Side(
+            top: 8,
+            bottom: 8,
+            child: Text(alarmTrouble(m) ?? 'Tap the band twice to stop it', style: Type.body(13, 18, color: Tone.soft)),
+          ),
         Side(
           child: ListRow(text: 'Your data', trailing: ListRow.arrow, onTap: () => open(context, const DataScreen())),
         ),
@@ -243,7 +215,7 @@ Future<void> restartBand(BuildContext context, UpdateModel u) async {
     context,
     title: 'Restart the band?',
     text:
-        'Its minutes and its pairing stay. Keep the app open until the band is back: it forgets the wake-up buzz, and the app sets it again.\n\n'
+        'Its minutes and its pairing stay. Keep the app open until the band is back: it forgets the alarms, and the app sets them again.\n\n'
         'Before the next ECG, charge the band for a minute off your wrist, without touching its metal.',
     yes: 'Restart',
     no: 'Not now',

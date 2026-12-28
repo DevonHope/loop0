@@ -15,8 +15,11 @@ static int put(lp0_bq_t *b, uint8_t reg, uint8_t val) {
     }
     return got == val ? 0 : -EIO;
 }
+static bool look(const lp0_bq_t *b, uint32_t now) {
+    return now - b->since >= BQ_LOOK_EVERY_MS && (now - b->since) % BQ_LOOK_EVERY_MS < BQ_LOOK_MS;
+}
 bool lp0_bq_quiet(const lp0_bq_t *b, uint32_t now) {
-    return b->on && now - b->since < BQ_QUIET_MS && !b->tried;
+    return b->on && ((now - b->since < BQ_QUIET_MS && !b->tried) || look(b, now));
 }
 static uint8_t heat(uint8_t was, int16_t t) {
     if (t <= 0 || t >= BQ_HOT_C100 || (was == 2 && t >= BQ_WARM_C100)) {
@@ -39,8 +42,10 @@ int lp0_bq_tick(lp0_bq_t *b, uint32_t now, bool on, int16_t temp) {
         if (b->ma && !b->parked) {
             b->parked = !put(b, ICHG_CTRL, ICHG_START);
         }
+        b->tried = false; /* full current again as soon as this is over */
         return 0;
     }
+    b->parked = false;
     uint8_t was = b->heat;
     b->heat = heat(was, temp);
     if (b->tried && b->heat == was && now - b->last < BQ_REPEAT_MS) {

@@ -1,6 +1,7 @@
 /* LOOPØ slide-on charger pack for 13.56 MHz, CH32V003F4U6 (U4) and ST25R3916B (U1). The hardware around charger_sm.c.
  * The logic runs every 20 ms while anything is going on; otherwise the chip sleeps and a pin wakes it.
  * The watchdog (100 ms awake, 8.2 s asleep) resets a hung chip; at reset BOOST_EN floats and R8 pulls it low, so the transmitter stops.
+ * After such a reset the pack waits a minute before it sends again.
  * Pin 1 drives a light: program the option "NRST as GPIO" (minichlink -D).
  * Register names and pages: ST DS13541 Rev 11.
  * NOT RUN ON HARDWARE YET. */
@@ -172,6 +173,10 @@ static bool tx_read(uint8_t reg, bool space_b, uint8_t *v)
 #define R_AUX 0x31u  /* table 98: 0x10 = clock is steady */
 #define C_DEFAULT 0xC1u
 #define C_AMP 0xD3u  /* 4.4.8: 25 us at most */
+/* The amplifier's output without current, 0.1 mV: 5.28 V through R14's divider makes 0.76 V, and its own offset of 13 mV (CH32V003
+ * datasheet table 3-26) moves that by 0.42 V at most. Anything else is a dead amplifier or a broken resistor. */
+#define ZERO_MIN 3000u
+#define ZERO_MAX 13000u
 struct tx { uint8_t step, drive; bool rf; uint32_t zero; };
 
 /* One call every step. Brings the chip up, takes the zero with the field off, then follows the logic. */
@@ -180,7 +185,7 @@ static void tx_step(struct tx *t, const struct ch_out *out, struct ch_in *in)
 	uint8_t v = 0, lim = 0, amp = 0;
 	bool ok = true;
 
-	in->tx_ready = in->tx_limit = false;
+	in->tx_ready = in->tx_limit = in->tx_zero_bad = false;
 	in->tx_ma10 = in->tx_amp = 0;
 	if (!out->boost) {
 		*t = (struct tx){0};
@@ -205,8 +210,15 @@ static void tx_step(struct tx *t, const struct ch_out *out, struct ch_in *in)
 		}
 		return;
 	}
+	if (t->zero < ZERO_MIN || t->zero > ZERO_MAX) {
+		in->tx_zero_bad = true;
+		return;
+	}
 	if (out->rf != t->rf || out->drive != t->drive) {
 		ok = tx_write(R_REG, (uint8_t)(0x80 | LK_REG[out->drive] << 3)) && tx_write(R_OP, out->rf ? 0x88 : 0x80);
+		if (!ok) {
+			return; /* the next step writes it again */
+		}
 		t->rf = out->rf;
 		t->drive = out->drive;
 	}
@@ -314,10 +326,14 @@ int main(void)
 
 	SystemInit();
 	__set_DEBUG_CR(__get_DEBUG_CR() | DBGMCU_IWDG_STOP);
+	bool hung = RCC->RSTSCKR & RCC_IWDGRSTF;
+
+	RCC->RSTSCKR |= RCC_RMVF; /* forget the cause, so that the next reset shows its own */
+	RCC->RSTSCKR &= ~RCC_RMVF;
 	IWDG->CTLR = CTLR_KEY_Enable;
 	wdt_run();
 	board_init();
-	ch_init(&sm, 0);
+	(hung ? ch_hung : ch_init)(&sm, 0);
 	next = SysTick->CNT;
 	for (;;) {
 		struct ch_in in = {

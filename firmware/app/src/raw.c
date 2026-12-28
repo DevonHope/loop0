@@ -23,6 +23,7 @@ static void wait_us(void *ctx, int us) {
     k_usleep(us);
 }
 static mt29f_t chip = {.bus = {xfer, wait_us, NULL}};
+BUILD_ASSERT(MT29F_FAILED == LP0_NAND_WORN && MT29F_DAMAGED == LP0_NAND_DAMAGED, "the raw log tells them apart");
 static int n_read(void *c, uint32_t p, uint16_t col, void *b, size_t n) {
     return mt29f_read(c, p, col, b, n);
 }

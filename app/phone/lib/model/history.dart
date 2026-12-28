@@ -114,12 +114,17 @@ class Compared {
 }
 
 class DayView {
-  DayView({required this.day, required this.minutes, required this.night, required this.before, required this.goals, required this.at});
+  DayView({required this.day, required this.minutes, required this.slept, required this.night, required this.before, required this.goals, required this.at});
 
   /// the time on the clock where the person was
   final DateTime Function(int unix) at;
   final DateTime day;
   final List<LogRecord> minutes;
+
+  /// the night with all its parts, the naps and the sleep needed; null without a sleep
+  final SleepDay? slept;
+
+  /// the longest sleep of the day
   final NightView? night;
 
   /// up to 14 nights before this one, newest first
@@ -144,7 +149,7 @@ class DayView {
     }
     return out;
   }();
-  late final int? sleep = night == null ? null : sleepScore(asleep: night!.night.asleep, need: goals.need, inBed: night!.night.inBed);
+  late final int? sleep = slept?.score;
 
   late final List<NightView> _good = [
     for (final n in before)
@@ -152,6 +157,7 @@ class DayView {
   ];
   int get nightsKnown => _good.length;
 
+  /// The night alone against the full need: naps and other parts of the night do not change it.
   late final ReadyScore? readyScore = () {
     final n = night?.night;
     if (n == null || n.hrv == null || n.rest == null) return null;
@@ -184,7 +190,7 @@ class DayView {
   bool get simulated => minutes.any((m) => m.flags & Flag.simulated != 0) || (night?.minutes.any((m) => m.flags & Flag.simulated != 0) ?? false);
 }
 
-/// Turns the minute log (oldest first) into days. A night belongs to the day it ends: from six in the evening to six in the evening.
+/// Turns the minute log (oldest first) into days. A sleep stays whole and belongs to the day it ends. What is the night and what a nap: [sleepDays] in the SDK.
 /// Days follow the clock of the place where the minutes were made: [zone] gives minutes east of UTC.
 class History {
   History(this.minutes, this.goals, {this.zone = phoneZone});
@@ -197,27 +203,41 @@ class History {
   DateTime at(int unix) => wallTime(unix, zone(unix));
 
   static int _key(DateTime day) => DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/ 86400000;
-  Map<int, List<LogRecord>> _split(int later) {
-    final out = <int, List<LogRecord>>{};
-    var last = 0;
+
+  /// The band's clock was put back a few minutes: the same minute twice counts once.
+  late final List<LogRecord> _once = () {
+    final out = <LogRecord>[];
     for (final m in minutes) {
-      if (m.time - last <= 30) continue; // the band's clock was put back a few minutes: the same minute twice counts once
-      last = m.time;
-      (out[(m.time + zone(m.time) * 60 + later) ~/ 86400] ??= []).add(m);
+      if (out.isEmpty || m.time - out.last.time > 30) out.add(m);
     }
     return out;
+  }();
+
+  late final Map<int, List<LogRecord>> _byDay = () {
+    final out = <int, List<LogRecord>>{};
+    for (final m in _once) {
+      (out[(m.time + zone(m.time) * 60) ~/ 86400] ??= []).add(m);
+    }
+    return out;
+  }();
+
+  late final Map<String, SleepDay> _slept = {for (final d in sleepDays(_once, need: goals.need, zone: zone)) d.day: d};
+
+  SleepDay? sleptOn(DateTime day) => _slept[DateTime.utc(day.year, day.month, day.day).toIso8601String().substring(0, 10)];
+
+  /// Where the first minute at or after [unix] is.
+  int _place(int unix) {
+    var a = 0, b = _once.length;
+    while (a < b) {
+      final m = (a + b) >> 1;
+      _once[m].time < unix ? a = m + 1 : b = m;
+    }
+    return a;
   }
 
-  late final Map<int, List<LogRecord>> _byDay = _split(0), _byNight = _split(6 * 3600);
-
   NightView? nightOf(DateTime day) => _nights.putIfAbsent(day, () {
-    final r = _byNight[_key(day)] ?? const [], n = night(r);
-    return n == null
-        ? null
-        : NightView(n, [
-            for (final m in r)
-              if (m.time >= n.start && m.time < n.end) m,
-          ], at);
+    final n = sleptOn(day)?.night;
+    return n == null ? null : NightView(n, _once.sublist(_place(n.start), _place(n.end)), at);
   });
 
   DayView dayView(DateTime day) => _days.putIfAbsent(
@@ -225,6 +245,7 @@ class History {
     () => DayView(
       day: day,
       minutes: _byDay[_key(day)] ?? const [],
+      slept: sleptOn(day),
       night: nightOf(day),
       before: [for (var i = 1; i <= 14; i++) ?nightOf(addDays(day, -i))],
       goals: goals,

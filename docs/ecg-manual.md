@@ -49,7 +49,7 @@ Each heartbeat makes a voltage of about a thousandth of a volt across the body. 
 4. **Large offsets.** Skin and metal act like a weak battery. Up to about 30 mV the fine setting is used. Above that the band switches to a coarser one, good to about 450 mV, and the trace gets rougher.
 5. **Cleaning.** The firmware removes drift slower than 0.5 Hz. That can also bend the slow parts of the wave, so do not judge the level between beats. The band leaves mains hum in, and the app takes it out, see below.
 6. **Touch.** Contact E2 sends a small test signal through two capacitors in a row. The band compares what returns through E1 and the finger pad with the untouched level it learned while charging.
-7. **Out.** Samples go to the phone over Bluetooth, and a copy stays in the band's flash memory.
+7. **Out.** Samples go to the phone over Bluetooth, and a copy stays in the band's flash memory. If samples are lost on the way, the trace shows a hole of the right length, so the time between beats stays true.
 
 **Mains hum.** The app measures the hum between the beats and takes away that wave. It handles 50 and 60 Hz. If it finds no clear hum, it changes nothing. The saved file always keeps the signal as the band sent it, and the PDF says when hum was taken out.
 

@@ -16,6 +16,7 @@ typedef struct {
     double ma_slot[3][3], red, ir, ac_red, ac_ir; /* green, red, infrared mA seen in each slot; answer of the skin */
     double light, uv, freq, dc, seen_led, zero_at, green[3], other, all_led;
     bool touched[2];
+    int fail_in; /* the transfer after so many fails, once */
     int bus_dead, stuck, no_pulse, resets, bad_frames, late_writes;
     uint32_t sig[12][2];
     double (*pulse_wave)(double), (*heart_wave)(double); /* a body instead of plain sine waves: blood in the skin 0 to 1, ECG in uV */
@@ -112,7 +113,7 @@ static void advance(double dt) {
 }
 static int xfer(void *x, const uint8_t *tx, uint8_t *rx, size_t n) {
     (void)x;
-    if (c.bus_dead)
+    if (c.bus_dead || (c.fail_in && !--c.fail_in))
         return -1;
     advance(n * 8 / 4e6);
     memset(rx, 0, n);

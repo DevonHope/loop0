@@ -53,20 +53,20 @@ The 120 mAh cell: 12 days likely, 8 at worst, by calculation from the datasheets
 
 | Test | Checks |
 |---|---|
-| Core: pulse, ECG, touch, lights, alarm, protocol | 137,348 |
-| ADPD4100 driver against a model of the chip | 944,355 |
-| NAND driver and raw log, with 400 power cuts and 59 bad blocks | 381,276 |
-| Variability, motion filter, sleep, blood oxygen | 148,547 |
-| Charging current, against a model of the charger chip | 37 |
-| Bluetooth code on a made-up radio | 905 |
-| New firmware: the band's rules | 3,701 |
+| Core: pulse, ECG, touch, lights, alarms, protocol | 349,425 |
+| ADPD4100 driver against a model of the chip | 1,017,712 |
+| NAND driver and raw log, with 400 power cuts and 59 bad blocks | 445,084 |
+| Variability, motion filter, sleep, blood oxygen | 254,000 |
+| Charging current, against a model of the charger chip | 180,038 |
+| Bluetooth code on a made-up radio | 1,867 |
+| New firmware: the band's rules | 3,706 |
 | New firmware: MCUboot's own code, about 2,000 power cuts, one at every step | about 10 million |
 | Double tap, with the maker's driver on a made-up motion chip | 404 bus faults tried |
-| The band's main loop on made-up hardware | 13 cases |
-| Charger pack logic | 839 |
+| The band's main loop on made-up hardware | 22 cases |
+| Charger pack | 4,212 |
 | GreenPAK chip file, and its programmer | 93 and 1,094 |
 
-The phone app adds 103 tests: every screen on five phone sizes, and the whole app against the band's firmware. The Dart SDK adds 36. The band firmware (168 KB of 1,952 KB)
+The phone app adds 141 tests: every screen on five phone sizes, and the whole app against the band's firmware. The Dart SDK adds 39. The band firmware (174 KB of 1,952 KB)
 and the charger firmware compile for their chips.
 
 They show that the code does what was meant, not that the band is accurate.

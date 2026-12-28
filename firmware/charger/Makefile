@@ -2,11 +2,16 @@
 OUT := build
 HOSTCC ?= cc
 .PHONY: test
-test: $(OUT)/test_charger
+test: $(OUT)/test_charger $(OUT)/test_main
 	./$(OUT)/test_charger
+	./$(OUT)/test_main
 $(OUT)/test_charger: src/charger_sm.c src/charger_sm.h src/link_table.h tests/link_sim.h tests/test_charger.c
 	@mkdir -p $(OUT)
 	$(HOSTCC) -std=c11 -O1 -g -Wall -Wextra -Werror -Wno-misleading-indentation -Isrc -Itests -fsanitize=address,undefined -o $@ src/charger_sm.c tests/test_charger.c
+# src/main.c with a model of the chip and the transmitter in place of ch32fun
+$(OUT)/test_main: src/main.c src/charger_sm.c src/charger_sm.h src/link_table.h tests/link_sim.h tests/mock/ch32fun.h tests/test_main.c
+	@mkdir -p $(OUT)
+	$(HOSTCC) -std=c11 -D_DEFAULT_SOURCE -O1 -g -Wall -Wextra -Werror -Wno-misleading-indentation -Itests/mock -Isrc -Itests -fsanitize=undefined -o $@ src/charger_sm.c tests/test_main.c
 ifdef CH32FUN
 TARGET := $(OUT)/loop0_charger
 TARGET_MCU := CH32V003

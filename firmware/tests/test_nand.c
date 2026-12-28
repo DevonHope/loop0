@@ -78,14 +78,20 @@ static void run(int ticks, bool ecg) { /* 40 ms each */
         }
     }
 }
+static int transfers, in_a_row = 1; /* number 0 goes wrong, and so many in all */
+static int shaky_xfer(void *c, const uint8_t *cm, size_t cn, const uint8_t *tx, uint8_t *b, size_t n) {
+    int k = transfers++;
+    return k >= 0 && k < in_a_row ? -1 : nd_xfer(c, cm, cn, tx, b, n);
+}
 static uint8_t rx[300], last_status;
 static size_t rn, longest;
 static int frames;
 static uint8_t whole[4096];
 static uint32_t got_pages, got_end;
 static bool full; /* the radio has no room */
+static uint16_t learned; /* ble_room tells the core how long a frame may be */
 static bool has_room(lp0_dev_t *d) {
-    (void)d;
+    d->frame_max = learned;
     return !full;
 }
 static void send(lp0_dev_t *d, const uint8_t *f, size_t n) {
@@ -162,7 +168,7 @@ int main(void) {
         nd_factory((uint32_t)rand() % 2048);
     nd_factory(0);
     int ticks = boot();
-    CHECK(R.state == LP0_RAW_READY && !R.next && ticks <= 65, "new chip ready after %d ticks", ticks);
+    CHECK(R.state == LP0_RAW_READY && !R.next && ticks <= LP0_RAW_BLOCKS / LP0_RAW_SCAN + 1, "new chip ready after %d ticks", ticks);
     uint64_t us0 = nd.us;
     clk = 5000;
     R.epoch = 1800000000;
@@ -266,6 +272,112 @@ int main(void) {
     CHECK(!nd.broke, "rules of the chip: %s", nd.why);
     printf("raw log: good pages behind damaged ones stay\n");
 
+    /* ---- one transfer that goes wrong says nothing about a block: none is given up, no number is used twice */
+    for (int k = 0; k < 240; k++) {
+        in_a_row = 1 + k / 60; /* up to four */
+        nd_new();
+        boot();
+        for (int i = 0; i < 64 * 3 + (k % 60 < 30 ? 0 : 5); i++) {
+            lp0_raw_ppg(&R, clk += 40, 1);
+            lp0_raw_flush(&R);
+        }
+        uint32_t end = R.next;
+        chip.bus.xfer = shaky_xfer;
+        transfers = -(k % 30);
+        for (int i = 0; i < 70; i++) {
+            lp0_raw_ppg(&R, clk += 40, 1);
+            lp0_raw_flush(&R);
+        }
+        uint32_t got = R.next - end;
+        CHECK(!R.bad && R.lost <= in_a_row / 2u && got + R.lost == 70, "transfer %d fails: %u bad, %u lost, %u kept", k % 30, R.bad, R.lost, R.next - end);
+        transfers = -k * 5;
+        mt29f_init(&chip);
+        lp0_raw_open(&R, &NAND);
+        while (R.state == LP0_RAW_SCANNING)
+            lp0_raw_tick(&R);
+        CHECK(R.next == end + got && !R.bad, "failed transfers in the search: goes on at %u, wanted %u", R.next, end + got);
+        chip.bus.xfer = nd_xfer;
+        for (uint32_t s = 0; s < end + got; s++)
+            CHECK(page(s, &P), "page %u", s);
+    }
+    /* a chip that lost its power for a moment is locked: unlock it and go on */
+    uint32_t end0 = R.next;
+    nd_power();
+    nd_wait(NULL, 3000);
+    for (int i = 0; i < 5; i++) {
+        lp0_raw_ppg(&R, clk += 40, 1);
+        lp0_raw_flush(&R);
+    }
+    CHECK(R.state == LP0_RAW_READY && !R.bad && R.next >= end0 + 4, "after the chip lost its power: state %d, %u pages", R.state, R.next - end0);
+    /* a silent chip must not hold up the main loop, whose watchdog allows 4 s, and is used again when it answers */
+    int broke = nd.broke;
+    nd.stuck = true;
+    uint64_t t_us = nd.us;
+    lp0_raw_ppg(&R, clk += 40, 1);
+    R.page = LP0_RAW_PAGES;
+    lp0_raw_flush(&R);
+    CHECK(nd.us - t_us < 500000 && R.lost, "%.1f s for one page", (double)(nd.us - t_us) / 1e6);
+    nd.stuck = false;
+    nd.broke = broke; /* it was talked to while busy: nobody can know that it is for ever */
+    end0 = R.next;
+    lp0_raw_ppg(&R, clk += 40, 1);
+    lp0_raw_flush(&R);
+    CHECK(R.next == end0 + 1 && page(end0, &P), "back again");
+    CHECK(!nd.broke, "rules of the chip: %s", nd.why);
+    printf("raw log: single failed transfers cost no block and no page\n");
+
+    /* a random life: pages, erasing, restarts, power cuts at any moment. What was stored and not erased stays, what was erased stays away */
+    {
+        static uint8_t have[1 << 17];
+        static bool old;
+        int cuts = 0, lost_ = 0, back = 0, twice = 0;
+        nd_new();
+        boot();
+        for (int step = 0; step < 6000; step++) {
+            if (rand() % 3 == 0 && nd.cut < 0)
+                nd.cut = rand() % 12;
+            int w = rand() % 300;
+            if (w == 0) {
+                lp0_raw_clear(&R);
+                old = true;
+                for (size_t i = 0; i < sizeof have; i++)
+                    have[i] = have[i] ? 2 : 0; /* erased, but not yet written down */
+            } else if (w < 150)
+                lp0_raw_tick(&R);
+            else {
+                uint32_t s0 = R.next;
+                lp0_raw_ppg(&R, clk += 40, 1);
+                lp0_raw_flush(&R);
+                if (!nd.off && R.next == s0 + 1)
+                    have[s0] = 1;
+            }
+            if (old && !R.unnumbered && !nd.off) {
+                old = false;
+                for (size_t i = 0; i < sizeof have; i++)
+                    have[i] = have[i] == 1;
+            }
+            if (nd.off) {
+                uint32_t told = R.next, top = 0;
+                cuts++;
+                boot();
+                old = false;
+                for (uint32_t i = 0; i < told; i++) {
+                    top = have[i] == 1 ? i + 1 : top;
+                    lost_ += have[i] == 1 && !page(i, &P);
+                    twice += !have[i] && i < R.next && page(i, &P) && (!P.ppg || i + 2 < told); /* the last one may have been stored in full before the power failed */
+                    have[i] = have[i] && page(i, &P);
+                }
+                back += R.next < top;
+            }
+        }
+        CHECK(cuts > 300 && !lost_ && !back && !twice, "%d power cuts: %d pages lost, numbers back %d times, erased pages seen %d", cuts, lost_, back, twice);
+        CHECK(!nd.broke, "rules of the chip: %s", nd.why);
+        printf("raw log: %d power cuts in a random life, nothing lost, nothing erased comes back\n", cuts);
+        nd_new();
+        boot();
+        run(70000, false);
+        lp0_raw_flush(&R); /* the next test counts whole pages */
+    }
     /* ---- blocks that wear out */
     uint16_t b0 = R.bad;
     from = R.next;
@@ -342,14 +454,14 @@ int main(void) {
     }
     int len = lp0_raw_length(&R, want1);
     CHECK(got_pages == 1 && got_end == want1 + 1 && !lp0_raw_get(&R, want1, 0, b, (size_t)len) && !memcmp(b, whole, (size_t)len), "page over the air");
-    d.frame_max = 182;
+    learned = 182; /* the band finds out at the first room(), as with a new phone */
     longest = 0, got_pages = 0;
     memcpy(rd, &want1, 4), memcpy(rd + 4, &cnt, 4);
     cmd(&d, LP0_CMD_RAW_READ, rd, 8);
     while (lp0_raw_pump(&d, 4)) {
     }
     CHECK(got_pages == 1 && longest == 182 && !memcmp(b, whole, (size_t)len), "page over a link with short packets, longest frame %d", (int)longest);
-    d.frame_max = 0;
+    learned = d.frame_max = 0;
     nd.errs[(R.block * 64u + R.page - 3u)] = 20; /* a page that has gone bad is skipped, not sent wrong */
     chip.held = -1;
     want1 = R.next - 4, cnt = 0xFFFFFFFF;
@@ -378,9 +490,31 @@ int main(void) {
     for (uint32_t p = 0; p < ND_PAGES; p++)
         pages += nd.cell[p] && nd.cell[p][0] != 0xFF && !BAD(p / 64); /* a block that refuses to erase keeps its old data */
     CHECK(pages == R.next - nx, "%u pages left on the chip, %u recorded since", pages, R.next - nx);
-    for (uint32_t s = nx; s < R.next; s++)
-        CHECK(page(s, &P), "recorded during the erase");
+    uint32_t shown = lp0_raw_first(&R);
+    CHECK(shown == nx + 1 && !page(nx, &P), "the mark that says \"erased\" is no page for the phone: %u, %u", shown, nx);
+    for (uint32_t s = shown; s < R.next; s++)
+        CHECK(page(s, &P) && P.ppg, "recorded during the erase");
+    lp0_raw_t was = R;
+    boot();
+    CHECK(lp0_raw_first(&R) == shown && R.next == was.next, "the same after a restart: %u to %u", lp0_raw_first(&R), R.next);
     printf("raw log: erased in %.0f s without stopping the recording\n", tk * 0.04);
+
+    /* the power fails while it erases: the next start finishes it, and nothing old stays on the chip */
+    nd_new();
+    boot();
+    run(300000, false);
+    nx = R.next;
+    CHECK(!cmd(&d, LP0_CMD_RAW_ERASE, er, 4), "erase");
+    for (int i = 0; i < 3; i++) /* the mark, then two blocks at a time */
+        lp0_raw_tick(&R);
+    boot();
+    CHECK(R.state == LP0_RAW_ERASING && lp0_raw_first(&R) == nx + 1 && R.next == nx + 1, "goes on erasing: state %d, %u to %u", R.state, lp0_raw_first(&R), R.next);
+    for (int i = 0; i < 2000 && R.state == LP0_RAW_ERASING; i++)
+        lp0_raw_tick(&R);
+    pages = 0;
+    for (uint32_t p = 0; p < ND_PAGES; p++)
+        pages += nd.cell[p] && nd.cell[p][0] != 0xFF;
+    CHECK(R.state == LP0_RAW_READY && pages == 1, "%u pages left", pages);
 
     /* ---- a chip that dies */
     for (int i = 0; i < 2048; i++)

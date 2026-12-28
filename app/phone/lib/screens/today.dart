@@ -134,7 +134,7 @@ class TodayScreen extends StatelessWidget {
           bottom: 12,
           child: _Score(
             name: 'Sleep',
-            sub: d.night == null ? (first ? 'Not here yet' : 'Nothing from last night') : hours(d.night!.night.asleep),
+            sub: d.night == null ? (first ? 'Not here yet' : 'Nothing from last night') : hours(d.slept!.asleep),
             score: d.sleep,
             onTap: () => open(context, const SleepScreen()),
           ),

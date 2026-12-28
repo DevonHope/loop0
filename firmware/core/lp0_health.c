@@ -175,6 +175,8 @@ bool lp0_sleep_push(lp0_sleep_t *s, const float g[3], bool worn_pulse) {
     for (int a = 0; a < 3; a++)
         s->sum[a] += g[a];
     float e = sqrtf(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) - 1.0f; /* not Ambiq's: theirs fails below 1 g */
+    s->mag += 0.04f * (e - s->mag);
+    s->shake += fabsf(e - s->mag);
     s->enmo_sum += e > 0 ? e : 0;
     if (++s->n < LP0_SLEEP_EPOCH)
         return false;
@@ -185,11 +187,13 @@ bool lp0_sleep_push(lp0_sleep_t *s, const float g[3], bool worn_pulse) {
     s->still = turned ? 0 : s->still < 1000000 ? s->still + 1 : s->still;
     s->angle = deg;
     s->enmo = s->enmo_sum / s->n;
+    s->shaken = s->shake > LP0_SLEEP_SHAKE_G * s->n ? s->shaken + 1 : 0;
+    s->shake = 0;
     s->have = true;
     s->n = 0;
     s->enmo_sum = 0;
     memset(s->sum, 0, sizeof s->sum);
-    if (s->pulse_ago >= gone)
+    if (s->pulse_ago >= gone || s->shaken >= LP0_SLEEP_SHAKES)
         s->still = 0;
     s->asleep = s->still >= LP0_SLEEP_EPOCHS;
     return true;

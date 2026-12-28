@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop0/loop0.dart';
+import 'package:loop0_app/model/alarms.dart';
 import 'package:loop0_app/model/app_model.dart';
 import 'package:loop0_app/model/history.dart';
 import 'package:loop0_app/model/store.dart';
@@ -249,7 +250,7 @@ void main() {
     final (r, b) = band(runs: image);
     r.off = -500; // running for a while, and its clock has been set
     final m = await model(r), u = m.update;
-    await m.setAlarm(on: true, minute: 7 * 60);
+    await m.setAlarms(const [Alarm(7 * 60)]);
     expect((u.canRestart, m.alarmOnBand), (true, true));
     r.asked.clear();
     final done = u.restart();
@@ -258,7 +259,7 @@ void main() {
     await done;
     expect((u.restartStep, b.restarts, u.step), (RestartStep.done, 1, UpdateStep.idle));
     await until(() => m.alarmOnBand && m.syncing == null && !u.looking);
-    expect(r.asked, containsAll([Cmd.setTime, Cmd.alarm]));
+    expect(r.asked, containsAll([Cmd.setTime, Cmd.alarms]));
     expect((u.offer, m.store.minutes.length), (UpdateOffer.current, 3));
     r.lose();
     expect((u.restartStep, u.canRestart), (RestartStep.idle, true), reason: '"Done" is about the last connection');
@@ -295,7 +296,7 @@ void main() {
         ..lose();
     };
     await settled(m);
-    await m.setAlarm(on: true, minute: 7 * 60);
+    await m.setAlarms(const [Alarm(7 * 60)]);
     expect(m.alarmOnBand, isTrue);
     await u.restart();
     expect(u.restartText, contains("isn't back yet"));

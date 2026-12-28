@@ -29,7 +29,7 @@ class ReadyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final m = AppScope.of(context), d = m.today, r = d.readyScore, n = d.night?.night;
+    final m = AppScope.of(context), d = m.today, r = d.readyScore, n = d.night?.night, split = (d.slept?.parts.length ?? 0) > 1;
     final week = [for (var i = 6; i >= 0; i--) m.history.dayView(addDays(d.day, -i))];
     final counting = r == null && n != null && d.nightsKnown < 7;
     return Scaffold(
@@ -61,7 +61,12 @@ class ReadyScreen extends StatelessWidget {
                     ('Everyone starts at', 'Before we look at your night'),
                     ('Variability ${n!.hrv} ms', _against(n.hrv!, d.usualHrv.round(), '')),
                     ('Resting heart ${n.rest!.round()} bpm', _against(n.rest!.round(), d.usualRest.round(), '')),
-                    ('Sleep ${hours(n.asleep)}', 'You need about ${hours(d.goals.need)}'),
+                    (
+                      '${split ? 'Longest sleep' : 'Sleep'} ${hours(n.asleep)}',
+                      split
+                          ? 'Only the longest part counts here. You need ${hours(d.goals.need)}'
+                          : (d.slept!.napsBefore.isEmpty ? 'You need about ${hours(d.goals.need)}' : 'Naps do not count here. You need ${hours(d.goals.need)}'),
+                    ),
                   ].indexed)
                     _Part(name: name, note: note, points: readyPoints([r.start, r.variability, r.restingHeart, r.sleep], r.score)[i], start: i == 0),
                 ],

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop0/loop0.dart';
+import 'package:loop0_app/model/alarms.dart';
 import 'package:loop0_app/model/app_model.dart';
 import 'package:loop0_app/model/history.dart';
 import 'package:loop0_app/model/store.dart';
@@ -36,7 +37,7 @@ void main() {
     m.update
       ..tick = const Duration(milliseconds: 100)
       ..leaves = const Duration(seconds: 3)
-      ..trial = const Duration(seconds: 10);
+      ..trial = const Duration(seconds: 25);
     addTearDown(() async {
       await m.shut();
       m.dispose();
@@ -121,8 +122,8 @@ void main() {
     expect(e.bpm, closeTo(64, 3));
 
     // the alarm for tomorrow, then the phone stays in another room
-    await m.setAlarm(on: true, minute: 7 * 60 + 5);
-    expect(m.alarmOnBand, isTrue);
+    await m.setAlarms(const [Alarm(7 * 60 + 5)]);
+    expect((m.alarmOnBand, m.oneAlarm), (true, false));
     await leave(w, m);
     await w.world('night');
     await w.skip(const Duration(hours: 8, minutes: 10));
@@ -177,6 +178,13 @@ void main() {
     await until(() => m.link != LinkState.connected, 'the link to break');
     await w.world('weak 0');
     await until(() => m.update.sent > sent || m.update.step != UpdateStep.sending, 'the rest');
+    await until(() => m.update.step == UpdateStep.checking, 'the restart', 60);
+    final tried = Stopwatch()..start();
+    while ((await w.status())['uptime']! < 170) {
+      expect((await w.status())['kept'], 0, reason: 'not kept in its first three minutes');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(tried.elapsed.inSeconds, lessThan(20));
     await going.timeout(const Duration(seconds: 60));
     expect(m.update.step, UpdateStep.done, reason: '${m.update.title}. ${m.update.text}');
     var s = await healthy(w);
@@ -202,12 +210,29 @@ void main() {
     final going = m.update.start();
     await until(() => w.restarts.isNotEmpty || !m.update.running, 'the restart', 60);
     expect(w.restarts, isNotEmpty, reason: '${m.update.offer} ${m.update.step} ${m.update.blocked}: ${m.update.title}. ${m.update.text}');
-    await w.world('hang 60'); // before its half minute is over
+    await w.world('hang 60'); // before its three minutes are over
     await until(() => w.restarts.length == 2, 'the watchdog');
     await going.timeout(const Duration(seconds: 60));
     expect(m.update.step, UpdateStep.back, reason: '${m.update.title}. ${m.update.text}');
     final s = await healthy(w);
     expect((s['minor'], s['dog'], s['bond']), (12, 1, 1));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a new firmware whose radio does not start: the band brings the old one back by itself, still paired', () async {
+    final (w, m) = await begin();
+    await w.world('wear 1');
+    await w.skip(const Duration(minutes: 10));
+    await pair(w, m);
+    final before = m.store.minutes.length;
+    await offered(m);
+    await w.world('radio 1 13');
+    await m.update.start().timeout(const Duration(seconds: 90));
+    expect(m.update.step, UpdateStep.back, reason: '${m.update.title}. ${m.update.text}');
+    expect(w.restarts, ['asked for by the phone', 'by itself']);
+    await until(() => m.link == LinkState.connected && m.syncing == null, 'the band again');
+    final s = await healthy(w);
+    expect((s['minor'], s['bond'], s['kept']), (12, 1, 0));
+    expect(m.store.minutes.length, greaterThanOrEqualTo(before));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('no update on an empty battery, none during an ECG', () async {
@@ -230,7 +255,7 @@ void main() {
     await w.world('wear 1');
     await w.skip(const Duration(minutes: 10));
     await pair(w, m);
-    await m.setAlarm(on: true, minute: 22 * 60 + 56);
+    await m.setAlarms(const [Alarm(22 * 60 + 56)]);
     final before = m.store.minutes.length;
     await until(() => !m.update.looking, 'the first look');
     await m.update.restart().timeout(const Duration(seconds: 60));

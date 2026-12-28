@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:loop0/loop0.dart';
+import 'package:loop0_app/model/demo_radio.dart' show alarmsReply;
 import 'package:loop0_app/model/radio.dart';
 
 /// A band in memory with a clock that can be wrong, forgotten or never told, on a link that can break. For the cases the made-up band never gets into.
@@ -34,16 +35,33 @@ class FakeBand implements BandRadio {
   void restart() {
     _boot = now;
     off = null;
+    zone = one = 0;
+    list = Uint8List(1);
+    rings = false;
   }
 
   int protocol = protocolVersion, battery = 82, flags = Flag.worn;
   UpdateLink? Function()? update;
+
+  /// false: software from before the list of alarms, which answers UNKNOWN
+  bool lists = true;
+
+  /// what the band holds: the payload of ALARMS, the time of the one ALARM, and minutes east of UTC
+  Uint8List list = Uint8List(1);
+  int one = 0, zone = 0;
+  bool rings = false;
+
+  /// An alarm of the band begins or ends.
+  void ring(bool on) => event(Evt.alarmState, [(rings = on) ? 1 : 2]);
 
   /// every command the band got
   final List<int> asked = [];
 
   /// called with every command before it is answered; what it throws is what the Bluetooth library throws
   void Function(int kind)? onCommand;
+
+  /// commands the band says no to, and the status it gives
+  final Map<int, int> refuses = {};
 
   /// commands that get no answer
   final Set<int> silent = {};
@@ -137,6 +155,10 @@ class FakeBandLink implements BandLink {
     r.onCommand?.call(f.kind);
     if (r.silent.contains(f.kind)) return;
     if (r.late.remove(f.kind) case final w?) await w.future;
+    if (r.refuses[f.kind] case final s?) {
+      scheduleMicrotask(() => on?.call(Frame(f.kind | replyBit, f.seq, Uint8List.fromList([s])).encode()));
+      return;
+    }
     void ok([List<int> p = const []]) => scheduleMicrotask(() => on?.call(Frame(f.kind | replyBit, f.seq, Uint8List.fromList([0, ...p])).encode()));
     switch (f.kind) {
       case Cmd.getInfo:
@@ -153,7 +175,17 @@ class FakeBandLink implements BandLink {
         ok(r.protocol < 7 ? i.sublist(0, i.length - 4) : i);
       case Cmd.setTime:
         r.off = d.getUint32(0, Endian.little) - r.now;
+        r.zone = d.getInt16(4, Endian.little);
         ok();
+      case Cmd.alarm:
+        r.one = d.getUint32(0, Endian.little);
+        ok();
+        if (r.rings) r.ring(false);
+      case Cmd.alarms when !r.lists:
+        scheduleMicrotask(() => on?.call(Frame(f.kind | replyBit, f.seq, Uint8List.fromList([Status.unknown])).encode()));
+      case Cmd.alarms:
+        if (f.payload.isNotEmpty) r.list = f.payload;
+        ok(alarmsReply(r.list, DateTime.fromMillisecondsSinceEpoch(r.clock * 1000), r.zone, rings: r.rings));
       case Cmd.logInfo:
         ok(_u32([r.first, r.log.length]));
       case Cmd.logRead:

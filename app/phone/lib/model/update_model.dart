@@ -19,7 +19,8 @@ class _Over implements Exception {
   const _Over();
 }
 
-/// Puts the software that comes with this app on the band. The band starts it on trial, and keeps it once it has run for half a minute with a paired phone.
+/// Puts the software that comes with this app on the band. The band starts it on trial, and keeps it once it has run for three minutes and stored a minute,
+/// with its phone connected.
 /// If that does not happen, it goes back to the old one at its next start. The same service also starts the band again without an update.
 class UpdateModel {
   UpdateModel(this._app, this._firmware);
@@ -27,7 +28,8 @@ class UpdateModel {
   final Future<Uint8List?> Function() _firmware;
 
   /// How long to wait for a band that is out of reach, between two looks, for a restart to begin, and for the band to keep the new software.
-  Duration giveUp = const Duration(minutes: 3), tick = const Duration(seconds: 1), leaves = const Duration(seconds: 20), trial = const Duration(seconds: 90);
+  /// [giveUp] covers new software whose radio does not start: two changes of software, up to a minute each, and the 30 s after which the band goes back.
+  Duration giveUp = const Duration(minutes: 4), tick = const Duration(seconds: 1), leaves = const Duration(seconds: 20), trial = const Duration(minutes: 5);
 
   /// Longest wait for one answer of the band.
   Duration answer = const Duration(seconds: 10);
@@ -342,7 +344,7 @@ class UpdateModel {
       if (run != _run) return;
       say(RestartStep.problem, switch (e) {
         UpdateError(code: 'TRIAL') =>
-          'The band is trying out new software, and a restart now would bring the old one back. Keep it near your phone for a minute, then try again.',
+          'The band is trying out new software, and a restart now would bring the old one back. Keep it near your phone for a few minutes, then try again.',
         UpdateError(code: 'BUSY') => "The band can't restart now. Its battery is under 30% and it is not on its charger, or a reading is running.",
         UpdateError(linkLost: false) => "The band didn't restart. Try again.",
         _ when told => "The band isn't back yet. Put it on its charger near your phone.",

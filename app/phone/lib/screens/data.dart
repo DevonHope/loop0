@@ -9,6 +9,7 @@ import '../model/exports.dart';
 import '../model/history.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../words.dart';
 import 'ecg.dart' show RecordingsScreen;
 import 'today.dart' show open;
 
@@ -103,8 +104,12 @@ class _DataScreenState extends State<DataScreen> {
                   yes: 'Delete on the band',
                 )) {
                   await _do('erase', () async {
-                    await m.eraseBand();
-                    return 'The band is empty.';
+                    try {
+                      return eraseWords(await m.eraseBand());
+                    } on BandError catch (e) {
+                      if (e.code != 'NO_SENSOR') rethrow;
+                      return "The band's memory doesn't answer. Nothing was deleted.";
+                    }
                   });
                 }
               },

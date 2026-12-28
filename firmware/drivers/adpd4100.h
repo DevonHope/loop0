@@ -6,6 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #define ADPD4100_PPG_HZ 25
+/* The light runs this much slower than we read it. Were it faster, a sample would be written over now and then, unseen, and every
+ * loss makes one beat 40 ms shorter. Slower, there is simply nothing new once in 13 s. The main loop corrects the pulse for it */
+#define ADPD4100_SLOWER 1.003f
 #define ADPD4100_ECG_HZ 250
 #define ADPD4100_LED_MAX_MA 60 /* per LED, 2 us pulses */
 #define ADPD4100_PULSES 16     /* light pulses in one sample. Must be even */
@@ -37,6 +40,8 @@ typedef enum { ADPD4100_STOP, ADPD4100_PPG, ADPD4100_PPG_ECG, ADPD4100_PPG_SPO2 
 typedef struct {
     adpd4100_bus_t bus;
     adpd4100_mode_t mode;
+    adpd4100_mode_t want; /* asked for last. sure = the chip has taken all of it; else adpd4100_poll tries again and gives no samples */
+    bool sure;
     uint16_t integ;  /* integrator start, 0 = the chip's default. Set it once from adpd4100_tune() */
     float osc_hz;    /* measured speed of the chip's 1 MHz clock */
     uint8_t osc32;   /* trim found for its 32 MHz clock */

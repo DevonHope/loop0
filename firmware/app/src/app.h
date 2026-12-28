@@ -6,6 +6,7 @@
 /* optical and ECG front end */
 int afe_init(void);
 int afe_light(bool on); /* start or stop measuring. Needs the LED supply on first */
+float afe_speed(void); /* light samples a second, as a share of LP0_PPG_HZ. The pulse has to be multiplied with it */
 int afe_ppg(float *green); /* 0 = new sample, -EAGAIN = none, other = fault */
 int afe_ecg(bool on);
 int afe_spo2(bool on);
@@ -21,7 +22,10 @@ bool imu_double_tap(void); /* true once per double tap on the band */
 /* firmware update over the radio */
 void update_init(lp0_dev_t *dev); /* does nothing in a build without the boot loader */
 void update_tick(uint32_t now_ms, bool phone); /* keeps a new firmware once it works with the phone */
+bool update_trial(void); /* this firmware is new and not kept yet: the next start brings the old one back */
 /* charger and LED supply */
+void dog_feed(void);   /* the watchdog, start.c */
+bool nor_start(void); /* the minute log's flash. False = it does not answer now */
 int power_init(void);
 bool power_charging(void);
 int power_charge_tick(uint32_t now_ms, bool on_pack, int16_t temp_c100); /* every turn: sets the charging current. Negative = fault */

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:loop0/loop0.dart';
 
+import 'alarms.dart';
 import 'radio.dart';
 import 'store.dart';
 
@@ -26,10 +27,13 @@ class DemoRadio implements BandRadio {
   static Future<DemoRadio> of(Store store, {DateTime Function()? clock}) async {
     if (store.settings['born'] == null) {
       if (store.settings.isNotEmpty) await store.deleteAll(); // made-up minutes of a log that is not coming back
-      await store.set({'band': 'demo', 'alarmOn': true, 'born': (clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 60000});
+      await store.set({'band': 'demo', 'alarms': alarms, 'born': (clock ?? DateTime.now)().millisecondsSinceEpoch ~/ 60000});
     }
     return DemoRadio(clock: clock, born: store.settings['born'] as int);
   }
+
+  /// what the app shows before anybody has set an alarm
+  static final List<Object?> alarms = [const Alarm(405, days: Alarm.weekdays).pack(), const Alarm(510, days: Alarm.weekend).pack()];
 
   final DateTime Function() clock;
   final int days;
@@ -99,7 +103,8 @@ class _DemoLink implements BandLink {
   final DemoRadio radio;
   void Function(Uint8List)? _out;
   Timer? _tick;
-  int _stream = 0, _ms = 0, _seq = 0;
+  int _stream = 0, _ms = 0, _seq = 0, _zone = 0;
+  Uint8List _alarms = Uint8List(1);
 
   /// ECG: 0 off, 1 waiting for the finger, 2 recording
   int _ecg = 0, _ecgFrom = 0, _ecgMs = 0, _ecgSent = 0;
@@ -180,6 +185,12 @@ class _DemoLink implements BandLink {
       case Cmd.spo2Stop:
         _oxygenFrom = null;
         reply(Status.ok);
+      case Cmd.setTime:
+        _zone = p.getInt16(4, Endian.little);
+        reply(Status.ok);
+      case Cmd.alarms:
+        if (f.payload.isNotEmpty) _alarms = f.payload;
+        reply(Status.ok, alarmsReply(_alarms, radio.clock(), _zone));
       case Cmd.rawInfo || Cmd.rawRead || Cmd.rawErase || Cmd.logErase:
         reply(Status.noSensor);
       default:
@@ -276,4 +287,11 @@ class _DemoLink implements BandLink {
     }
     _run();
   }
+}
+
+/// What a band answers that holds this list: the payload of the ALARMS command.
+List<int> alarmsReply(Uint8List list, DateTime now, int zone, {bool rings = false}) {
+  final all = [for (var i = 1; i < list.length; i += AlarmEntry.size) AlarmEntry.unpack(Uint8List.sublistView(list, i))];
+  final next = bandRings([for (final a in all) Alarm(a.minute, days: a.days)], now, zone);
+  return [...AlarmsInfo(next: next, rings: rings ? 1 : 0, count: all.length).pack(), ...list.skip(1)];
 }

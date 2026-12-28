@@ -53,5 +53,5 @@ jobs:
         run: flutter analyze && flutter test
         working-directory: app/phone
       - name: The same where the clocks change
-        run: TZ=America/New_York flutter test test/repairs_test.dart
+        run: TZ=America/New_York flutter test test/repairs_test.dart test/alarms_test.dart
         working-directory: app/phone

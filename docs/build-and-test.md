@@ -7,7 +7,7 @@ cd firmware/tests && make                  # band: core, drivers, main loop, hea
 python3 journey.py                         # there: the whole band, from pairing to a night of sleep
 cd firmware/charger && make test           # charger pack
 python3 protocol/generate.py --check       # the protocol files match protocol.json. Needs dart, which comes with Flutter
-cd sdk/python && for t in test_*.py; do python3 $t; done    # after firmware/tests. test_scores.py needs Node.js
+cd sdk/python && for t in test_*.py; do python3 $t; done    # after firmware/tests. test_scores.py and test_naps.py need Node.js
 cd sdk/js && node test.js
 cd sdk/dart && dart pub get && dart test   # the Dart SDK comes with Flutter
 cd app/phone && flutter test               # every screen, and the app against the band's firmware. After firmware/tests
@@ -45,7 +45,7 @@ west build -b loop0 --sysbuild <this repo>/firmware/app -- -DBOARD_ROOT=<this re
 
 - Put both parts on a new band once, by cable: `west flash`. From then on `app/zephyr/zephyr.signed.bin` can go over Bluetooth, from the app or any MCUmgr client.
 - Only a paired phone may send one, and only with the band on its charger or above 30 %.
-- A new firmware is on trial until it has run for 30 seconds with the phone connected. If it never gets there, the next start brings the old one back.
+- A new firmware is on trial until it has run for three minutes and stored a minute, with the phone connected. If its radio does not start, the band restarts by itself within about 30 seconds. If it never gets there, the next start brings the old one back.
 - `cd firmware/tests && python3 test_boot.py` runs MCUboot's own code on your computer and cuts the power at every step of an update. It needs the Zephyr workspace.
 - To free a band from its phone: on the charger, double tap four times within ten seconds. The lights come on and it buzzes.
 

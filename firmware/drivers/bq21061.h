@@ -6,6 +6,8 @@
 #include <stdint.h>
 #define BQ_ADDR 0x6B       /* p.31 */
 #define BQ_QUIET_MS 3500   /* 13.56 MHz pack: it looks for metal in its first 2 s and wants less than 30 mA from the band until then */
+#define BQ_LOOK_EVERY_MS 600000 /* every 10 minutes on the pack the band goes quiet again, */
+#define BQ_LOOK_MS 4000         /* for so long: the pack looks once more for metal that slipped in. firmware/charger knows both numbers */
 #define BQ_REPEAT_MS 10000 /* well inside the chip's 25 s */
 #define BQ_WARM_C100 4100  /* skin side at 41 C: down to BQ_WARM_MA ... */
 #define BQ_COOL_C100 3900  /* ... until it is down to 39 C. Our own limits, below the 43 C allowed for long skin contact */

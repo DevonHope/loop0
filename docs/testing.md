@@ -6,23 +6,31 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 ## The whole band, from pairing to an update
 
 `firmware/tests/whole_band.c` runs every file of the band's firmware, unchanged, on made-up chips, a made-up radio and a made-up wearer.
-`journey.py` lives through 15 stories with it. The phone app has six more of its own, on the same band.
+`journey.py` lives through 27 stories with it. The phone app has more of its own, on the same band.
 
 | Story | What came out |
 |---|---|
 | Pairing | One phone, encrypted. Four double taps on the charger free the band for another phone |
-| Pulse | 45 to 170 bpm, the worst single reading off by 2.0 |
-| Heart-rate variability | True 28, 57 and 113 ms, read 28 to 29, 55 to 57 and 103 to 109 |
+| Pulse | 45 to 170 bpm, the worst single reading off by 2.4 |
+| Heart-rate variability | True 28, 57 and 113 ms, read 28, 55 and 114. A calm heart with 14 ms: 14 to 15, whether the light chip's clock is slow, right or fast |
 | Moving arm | At most one reading in ten wrong while the arm shakes, right again at rest |
 | ECG | 30 seconds without a gap, 35 beats, refused on the charger |
 | Blood oxygen | Refused when moving or not worn. An estimate, not calibrated. A loose band reads too high ([light path](light-path.md)) |
 | Light | With a snug band no light reaches the photodiodes without going through skin, in 458,642 simulated photons. [Results and the real tests still to do](light-path.md) |
-| One night | 452 of 454 minutes of sleep found, 72 to 78 % of the sleep stages as made |
-| Raw light and motion | 44,675 and 44,760 samples in half an hour, none missing |
+| One night | 452 of 454 minutes of sleep found, 74 % of the sleep stages as made |
+| Raw light and motion | 44,650 and 44,780 samples in half an hour, none missing |
 | Double tap | One tap does nothing. Two show the battery or stop the alarm |
+| Alarms for a week | On time four times without a phone, never at another time |
 | On a table | The light rests, and comes back with the first movement |
 | Weak radio link | Everything arrives in the end, also after the link is lost |
 | Firmware hangs | Lights off after 1 second, restart after 4. Pairing and stored minutes stay |
+| The program pauses | After up to 3.5 s the pulse is back within 25 s. An ECG keeps its time, with a hole of the right length |
+| A chip fails | The light chip resets itself: a pulse again within 40 s. The minute log dies: one restart, then the pulse goes on without it |
+| A light that will not go out | Red, infrared and the ECG part end, also when the command is lost once |
+| Erasing while worn | The pulse stays between 61 and 64 for a true 62 |
+| A stranger connects | Sent off after 30 seconds, or 2 minutes on a new band, without having seen a pulse |
+| The radio does not start, or hangs | The band measures on, restarts with growing pauses, and loses no minute |
+| The pairing memory cannot be read | Pair again, and everything is still there |
 | Damaged minutes in the log | 13 good minutes behind 7 damaged ones all reach the phone after a restart |
 | The memory full of rubbish | One restart and no more, all 10 minutes still there |
 | Charging | 10 mA while the pack looks for metal, then 50 mA |
@@ -33,13 +41,14 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 
 | Part | Test | Result |
 |---|---|---|
-| Firmware core | 137,348 checks, 400,000 random messages | pass |
-| Light sensor driver | 944,355 checks against a model of the chip, with a fault at every step | pass |
-| Memory driver and raw log | 381,276 checks, 400 power cuts | nothing stored was lost |
-| Pulse, variability, motion cancelling, sleep | 148,547 checks | pass |
-| Double tap, charging, radio, update rules | 404 bus faults, 37, 905 and 3,701 checks | pass |
+| Firmware core | 349,425 checks, 400,000 random messages | pass |
+| Light sensor driver | 1,017,712 checks against a model of the chip, with a fault at every step | pass |
+| Memory driver and raw log | 445,084 checks, 400 power cuts | nothing stored was lost |
+| Pulse, variability, motion cancelling, sleep | 254,000 checks | pass |
+| Double tap, charging, radio, update rules | 404 bus faults, 180,038, 1,867 and 3,706 checks | pass |
 | Update | MCUboot's own code, about 2,000 power cuts, one at every step | the band always starts |
-| Charger pack | 839 checks with the simulated coils | pass |
+| Charger pack | 4,212 checks with the simulated coils and a model of both chips | pass |
+| The tests themselves | 16 faults put into the code on purpose | each one is found |
 | GreenPAK | 252 places where a wrong bit matters, 1,094 checks of the programmer | every wrong bit is noticed |
 | Python, JavaScript, Dart | The same nights and ECGs through all three | same numbers |
 | Phone app | Every screen at several sizes, faults, lost links | pass |

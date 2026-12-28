@@ -36,11 +36,17 @@ static bool supply, chip_on, ecg_mode, red_mode, motor = true, lamps = true; /* 
 static int64_t play_until = -1, played;
 static uint8_t lamp[4];
 static bool tapped;
+static int imu_stuck; /* 1 = repeats itself, 2 = switched off, says 0 */
+static bool gauge_dead, bright, temp_frozen; /* faults of the small parts; light beyond the scale */
+static bool imu_dead, lost_now; /* the motion sensor stopped; the light sensor loses this sample */
+static int motor_tap; /* the motion chip takes our own buzz for a double tap, so many ms later. 0 = no */
+static int64_t tap_at = -1;
 static int64_t lit_ms, chip_t0, ecg_n0;
 static int vitals, ecg_frames, blood, moves, forgot;
 static int64_t start_at; /* uptime when the case begins */
 static bool temp_dead;
 static int flash_changes;
+static bool flash_dead;
 static uint8_t replies[256];
 static void (*script)(void); /* called every 40 ms, before the band's turn */
 static jmp_buf out;
@@ -66,7 +72,7 @@ int k_mutex_unlock(struct k_mutex *m) { return m->held--, 0; }
 void say(const char *f, ...) { (void)f; }
 /* small parts */
 bool device_is_ready(const struct device *d) { return d != NULL; }
-int flash_read(const struct device *d, long a, void *b, size_t n) { return (void)d, a + n > FSIZE ? (memset(b, 0xFF, n), 0) : f_read((uint32_t)a, b, n); }
+int flash_read(const struct device *d, long a, void *b, size_t n) { return (void)d, flash_dead ? -EIO : a + n > FSIZE ? (memset(b, 0xFF, n), 0) : f_read((uint32_t)a, b, n); }
 int flash_write(const struct device *d, long a, const void *b, size_t n) { return (void)d, flash_changes++, FLASH.write((uint32_t)a, b, n); }
 int flash_erase(const struct device *d, long a, size_t n) { return (void)d, (void)n, flash_changes++, FLASH.erase((uint32_t)a); }
 int led_set_brightness(const struct device *d, uint32_t ch, uint8_t pct) {
@@ -90,18 +96,19 @@ int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v) {
     return *v = ms < play_until, 0;
 }
 int sensor_sample_fetch(const struct device *d) { return (void)d, temp_dead ? -EIO : 0; }
-int sensor_channel_get(const struct device *d, enum sensor_channel c, struct sensor_value *v) { return (void)d, (void)c, v->val1 = skin ? 33 : 24, v->val2 = 0, 0; }
-double sensor_value_to_double(const struct sensor_value *v) { return v->val1; }
-int fuel_gauge_get_prop(const struct device *d, int p, union fuel_gauge_prop_val *v) { return (void)d, (void)p, v->relative_state_of_charge_pct = (uint8_t)(90 - (ms - start_at) / 600000), 0; }
+int sensor_channel_get(const struct device *d, enum sensor_channel c, struct sensor_value *v) { return (void)d, (void)c, v->val1 = skin ? 33 : 24, v->val2 = temp_frozen ? 0 : (int32_t)(ms / 10000 % 2) * 10000, 0; }
+double sensor_value_to_double(const struct sensor_value *v) { return v->val1 + v->val2 * 1e-6; }
+int fuel_gauge_get_prop(const struct device *d, int p, union fuel_gauge_prop_val *v) { return (void)d, (void)p, gauge_dead ? -EIO : (v->relative_state_of_charge_pct = (uint8_t)(90 - (ms - start_at) / 600000), 0); }
 int drv2605_haptic_config(const struct device *d, int s, const union drv2605_config_data *c) { return (void)d, (void)s, (void)c, 0; }
 int haptics_start_output(const struct device *d) {
     (void)d;
     CHECK(motor, "buzz on a sleeping motor driver");
+    if (motor_tap)
+        tap_at = ms + motor_tap;
     return play_until = ms + 2300, played++, 0;
 }
-int wdt_install_timeout(const struct device *d, const struct wdt_timeout_cfg *c) { return (void)d, (void)c, 0; }
-int wdt_setup(const struct device *d, uint8_t o) { return (void)d, (void)o, 0; }
-int wdt_feed(const struct device *d, int ch) { return (void)d, (void)ch, 0; }
+void dog_feed(void) {}
+bool nor_start(void) { return true; }
 /* power */
 int power_init(void) { return 0; }
 bool power_charging(void) { return pack; }
@@ -128,17 +135,22 @@ void power_kick(void) {}
 /* motion */
 int imu_init(void) { return 0; }
 bool imu_double_tap(void) {
-    bool t = tapped;
+    bool t = tapped || (tap_at >= 0 && ms >= tap_at);
+    if (tap_at >= 0 && ms >= tap_at)
+        tap_at = -1;
     return tapped = false, t;
 }
 bool imu_take(float g[3]) {
+    if (imu_dead)
+        return false;
     for (int a = 0; a < 3; a++)
-        g[a] = (a == 2) + (shaking ? 0.2f : 0.003f) * gauss();
+        g[a] = imu_stuck == 2 ? 0 : (a == 2) + (imu_stuck ? 0 : (shaking ? 0.2f : 0.003f) * gauss());
     return true;
 }
 /* the light sensor */
-int afe_init(void) { return chip_on = !sensor_missing, sensor_missing ? -EIO : 0; }
+int afe_init(void) { return chip_on = !sensor_missing && !sensor_dead, chip_on ? 0 : -EIO; }
 bool afe_simulated(void) { return false; }
+float afe_speed(void) { return 1; }
 int afe_light(bool on) {
     CHECK(supply, "the sensor was switched without its LED supply");
     chip_on = on;
@@ -148,10 +160,10 @@ int afe_light(bool on) {
 int afe_ppg(float *green) {
     static heart_t h;
     heart(&h, 0.04, 62, 35);
-    if (sensor_dead || !chip_on)
-        return -EIO;
+    if (sensor_dead || !chip_on || lost_now)
+        return lost_now = false, -EIO;
     *green = 200000 + 60 * gauss() - (skin && !pack && ms - chip_t0 > 8000 ? 1500 * ppg_wave(SINCE(h, 62)) : 0);
-    return 0;
+    return bright ? -ERANGE : 0;
 }
 int afe_ecg(bool on) {
     CHECK(!on || (supply && chip_on), "ECG started on a sleeping sensor");
@@ -405,6 +417,162 @@ static void clock_wrap(void) { /* the short clock begins again after 49.7 days: 
         END;
     }
 }
+static void ring(uint32_t in_s) { /* clock and alarm in one go, as a program may send them */
+    uint8_t p[6] = {0}, al[5] = {0};
+    uint32_t t = 1800000000, at = t + in_s;
+    memcpy(p, &t, 4), memcpy(al, &at, 4);
+    al[4] = 1;
+    phone(LP0_CMD_SET_TIME, p, 6);
+    phone(LP0_CMD_ALARM, al, 5);
+    CHECK(replies[LP0_CMD_ALARM] == LP0_ST_OK, "an alarm straight after the clock: %d", replies[LP0_CMD_ALARM]);
+}
+static void own_motor(void) { /* an alarm on the pack: its buzz must not unpair the phone, nor stop the alarm */
+    static int step;
+    static const int late[] = {200, 600, 900};
+    int64_t t = ms - step * 150000;
+    if (AT(5))
+        pack = true;
+    if (t / 40 == 30000 / 40) {
+        motor_tap = late[step];
+        played = 0;
+        ring(20);
+    }
+    if (t / 40 == 145000 / 40) {
+        CHECK(!forgot, "forgot the phone after its own buzz, %d ms late", motor_tap);
+        int whole = 60000 / (motor_tap + LP0_ALARM_HOLD_MS + LP0_ALARM_BUZZ_MS + 80); /* each such tap holds the next buzz off a little */
+        CHECK(played >= whole, "the alarm stopped itself after %d buzzes of %d, %d ms late", played, whole, motor_tap);
+        if (++step == 3)
+            END;
+    }
+}
+static void stop_not_forget(void) { /* double taps that stop an alarm do not count towards forgetting the phone */
+    if (AT(5))
+        pack = true;
+    if (AT(30))
+        ring(20);
+    if (AT(51.6))
+        tapped = true; /* stops it */
+    for (int i = 0; i < 3; i++)
+        if (AT(53 + 2 * i))
+            tapped = true;
+    if (AT(60)) {
+        CHECK(played == 1 && !forgot, "%d buzzes, forgot %d", played, forgot);
+        END;
+    }
+}
+static void motion_dead(void) { /* the motion sensor stops while somebody sleeps, then the band comes off */
+    if (ms < 1000)
+        skin = true;
+    if (AT(1200)) {
+        CHECK(band.info.flags & LP0_FLAG_ASLEEP, "asleep");
+        CHECK(!(band.info.flags & LP0_FLAG_SENSOR_FAULT), "no fault yet");
+        imu_dead = true;
+    }
+    if (AT(1210))
+        skin = false;
+    if (AT(1204))
+        CHECK(band.info.flags & LP0_FLAG_SENSOR_FAULT, "the phone is told");
+    if (AT(1800)) {
+        CHECK(!(newest().flags & LP0_FLAG_ASLEEP), "nobody is there, and it sleeps on");
+        imu_dead = false;
+    }
+    if (AT(1810)) {
+        CHECK(!(band.info.flags & LP0_FLAG_SENSOR_FAULT), "it answers again");
+        END;
+    }
+}
+static void motion_stuck(void) { /* it answers, but always the same, or nothing at all: a chip that hangs, one that started again */
+    static int k = 1;
+    int64_t t = ms - (k - 1) * 1000000;
+    if (ms < 1000)
+        skin = true;
+    if (t / 40 == 600000 / 40) {
+        CHECK((band.info.flags & LP0_FLAG_ASLEEP) && !(band.info.flags & LP0_FLAG_SENSOR_FAULT), "asleep and well, case %d", k);
+        imu_stuck = k;
+    }
+    if (t / 40 == 640000 / 40)
+        CHECK(!(band.info.flags & LP0_FLAG_ASLEEP) && (band.info.flags & LP0_FLAG_SENSOR_FAULT), "the phone is told, case %d", k);
+    if (t / 40 == 900000 / 40) {
+        CHECK(!newest().rmssd_ms, "variability although nobody knows if the arm is still");
+        imu_stuck = 0;
+        if (++k == 3)
+            END;
+    }
+}
+static void comes_back(void) { /* the light sensor is silent for a moment: the light must not stay out until the next start */
+    if (ms < 1000)
+        skin = true;
+    if (AT(100))
+        sensor_dead = true;
+    if (AT(103)) {
+        CHECK(!supply && (band.info.flags & LP0_FLAG_SENSOR_FAULT), "stopped, and the phone is told");
+        sensor_dead = false;
+    }
+    if (AT(150)) {
+        CHECK(supply && (band.info.flags & LP0_FLAG_WORN) && !(band.info.flags & LP0_FLAG_SENSOR_FAULT), "a pulse again");
+        bright = true;
+    }
+    if (AT(160)) {
+        CHECK(supply && !(band.info.flags & (LP0_FLAG_SENSOR_FAULT | LP0_FLAG_WORN)), "too bright: no pulse, and no fault");
+        bright = false;
+    }
+    if (AT(200)) {
+        CHECK(band.info.flags & LP0_FLAG_WORN, "in the shade again");
+        END;
+    }
+}
+static void small_parts(void) { /* the gauge stops; the temperature sensor hangs on a good value */
+    if (ms < 1000)
+        skin = true;
+    if (AT(30)) {
+        CHECK(band.info.battery_pct > 80, "a battery figure");
+        gauge_dead = true;
+    }
+    if (AT(80)) {
+        CHECK(!band.info.battery_pct, "an old battery figure stands: %d", band.info.battery_pct);
+        pack = true;
+    }
+    if (AT(500))
+        CHECK(bq_reg[0x13] == 52, "full current: %d", bq_reg[0x13]);
+    if (AT(505))
+        temp_frozen = true;
+    if (AT(2500)) {
+        CHECK(!(band.info.flags & LP0_FLAG_NOT_CHARGING), "nobody can say that it does not charge");
+        CHECK(bq_reg[0x13] == BQ_WARM_MA * 4 / 5, "a temperature that never moves: current %d", bq_reg[0x13]);
+        END;
+    }
+}
+static void old_variability(void) { /* a sample lost every 50 s: the minute of the variability never fills */
+    if (ms < 1000)
+        skin = true;
+    if (AT(300))
+        CHECK(newest().rmssd_ms > 0, "variability while all is well");
+    if (ms > 300000 && AT(50 * (ms / 50000)))
+        lost_now = true;
+    if (AT(600)) {
+        CHECK(!newest().rmssd_ms, "an old figure stands in the log: %u", newest().rmssd_ms);
+        END;
+    }
+}
+static void alarm_list(void) { /* by the local time of SET_TIME, without a phone, and held back while the pack looks for metal */
+    if (AT(5)) {
+        uint32_t t = 1766966400 + 6 * 3600 - 60; /* Monday 29 December 2025, 05:59 UTC: 07:59 two hours east */
+        uint8_t p[6] = {(uint8_t)t, (uint8_t)(t >> 8), (uint8_t)(t >> 16), (uint8_t)(t >> 24), 120}, al[5] = {1, 480 & 255, 480 >> 8, 1, 14};
+        phone(LP0_CMD_SET_TIME, p, 6);
+        phone(LP0_CMD_ALARMS, al, 5); /* straight after, before the main loop's next turn */
+        CHECK(replies[LP0_CMD_ALARMS] == LP0_ST_OK && lp0_alarms_next(&band) == t + 60, "Monday 08:00 there");
+    }
+    if (AT(64))
+        CHECK(!played && !band.alarm_on, "not yet");
+    if (AT(64.5))
+        pack = true;
+    if (AT(66.2))
+        CHECK(band.alarm_on && !played, "it rings, but the motor waits for the pack");
+    if (AT(71)) {
+        CHECK(played >= 1, "and buzzes as soon as it may");
+        END;
+    }
+}
 static void broken(void) { /* the sensor stops answering while it is worn */
     if (ms < 1000)
         skin = true;
@@ -422,9 +590,11 @@ static void broken(void) { /* the sensor stops answering while it is worn */
         CHECK(replies[LP0_CMD_SPO2_START] == LP0_ST_NO_SENSOR, "blood oxygen too: %d", replies[LP0_CMD_SPO2_START]);
         shaking = true;
     }
+    static int on;
     if (ms > 65000)
-        CHECK(!supply, "never switched on again");
+        on += supply; /* it is tried again, more and more rarely, and without an answer the light's supply goes off at once */
     if (AT(1000)) {
+        CHECK(on <= 3, "a sensor that does not answer had the light's supply for %d turns", on);
         CHECK(ms / 1000 - newest().time < 62, "the log goes on");
         END;
     }
@@ -458,6 +628,23 @@ static void drivers(void) { /* motor and light driver sleep unless they are need
         END;
     }
 }
+static void deaf(void) { /* the minute log's flash does not answer at the start: 300 minutes on it must survive that */
+    if (AT(150)) {
+        CHECK(!flash_changes, "nothing is written or erased in a log that cannot be read");
+        phone(LP0_CMD_LOG_INFO, NULL, 0);
+        CHECK(replies[LP0_CMD_LOG_INFO] == LP0_ST_NO_SENSOR, "the phone is told");
+        flash_dead = false;
+    }
+    if (AT(185)) {
+        lp0_log_record_t r;
+        for (uint32_t i = 0; i < 300; i++)
+            CHECK(!lp0_log_get(&logbook, i, &r) && r.time == 5000 + i, "old minute %u", i);
+        CHECK(logbook.next == 301 && !lp0_log_get(&logbook, 300, &r) && r.time < 200, "the log goes on, at %u", logbook.next);
+        phone(LP0_CMD_LOG_INFO, NULL, 0);
+        CHECK(replies[LP0_CMD_LOG_INFO] == LP0_ST_OK, "the phone gets it");
+        END;
+    }
+}
 static void missing(void) { /* the sensor was never there */
     shaking = true;
     if (AT(5)) {
@@ -475,6 +662,16 @@ static int play(const char *t, void (*s)(void)) {
         if (s == clock_wrap)
             ms = start_at = 4294967296 / 40 * 40 - 60000;
         memset(fl, 0xFF, sizeof fl);
+        if (s == deaf) {
+            lp0_log_t l;
+            lp0_log_open(&l, &flash);
+            for (uint32_t i = 0; i < 300; i++) {
+                lp0_log_record_t q = {.time = 5000 + i};
+                lp0_log_add(&l, &q);
+            }
+            flash_changes = 0;
+            flash_dead = true;
+        }
         if (!setjmp(out))
             band_main();
         fflush(stdout);
@@ -487,7 +684,10 @@ static int play(const char *t, void (*s)(void)) {
 int main(void) {
     int bad = play("table", table) + play("ECG from rest", ecg_from_rest) + play("watched", watched) + play("charger", charger) + play("put on the pack", put_on_pack) +
               play("broken sensor", broken) + play("missing sensor", missing) + play("motor and lights", drivers) + play("charging heat", hot_or_blind) + play("minute on the pack", minute_on_pack) +
-              play("motion stream", motion_stream) + play("forget the phone", forget) + play("clock after 49.7 days", clock_wrap);
-    printf("main loop: %d of 13 cases failed\n", bad);
+              play("motion stream", motion_stream) + play("forget the phone", forget) + play("clock after 49.7 days", clock_wrap) +
+              play("own motor", own_motor) + play("stop, not forget", stop_not_forget) + play("motion sensor stops", motion_dead) +
+              play("old variability", old_variability) + play("motion sensor stuck", motion_stuck) +
+              play("light sensor comes back", comes_back) + play("gauge and temperature", small_parts) + play("flash that does not answer", deaf) + play("list of alarms", alarm_list);
+    printf("main loop: %d of 22 cases failed\n", bad);
     return bad != 0;
 }

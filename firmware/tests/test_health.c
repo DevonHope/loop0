@@ -157,6 +157,28 @@ static int oxygen(float ratio, float perf, float noise, float bpm, float move_fr
         }
     }
 }
+static void unworn_test(void) { /* 20 hours in a car, on nobody's arm: no pulse in the log and no sleep */
+    static lp0_ppg_t p;
+    static lp0_clean_t c;
+    static lp0_sleep_t z;
+    lp0_minute_t m = {0};
+    lp0_worn_t w = {0};
+    lp0_ppg_init(&p);
+    lp0_sleep_reset(&z);
+    int minutes = 0, asleep = 0;
+    for (uint32_t i = 0; i < 20 * 3600 * 25; i++) {
+        float g[3] = {0.03f * gauss(), 0.03f * gauss(), 1 + 0.03f * gauss()};
+        lp0_sleep_push(&z, g, w.sure > LP0_SURE);
+        lp0_worn_tick(&w, i * 40, g, p.conf > 0.45f, true); /* true: the light stays on all the time, the worst case */
+        if (lp0_ppg_push(&p, lp0_clean_push(&c, 200000 + 60 * gauss(), g)))
+            lp0_minute_push(&m, p.conf > 0.45f ? (uint16_t)(p.hr * 10) : 0);
+        if (i % 1500 == 1499) {
+            minutes += lp0_minute_take(&m) > 0;
+            asleep += z.asleep;
+        }
+    }
+    CHECK(!minutes && !asleep, "nobody wears it: %d minutes with a pulse, %d asleep", minutes, asleep);
+}
 int main(void) {
     float truth, hr;
     int good;
@@ -307,6 +329,15 @@ int main(void) {
         CHECK(high <= 2, "%s: %d minutes read more than twice the truth", odd[kind], high);
         CHECK(wrong < 0.15f * is + 3 * with, "%s: off by %.1f of %.1f", odd[kind], wrong / with, is / with);
     }
+    unworn_test();
+    lp0_sleep_reset(&Z);
+    lie(60, 0, true, 0.12f); /* a cyclist: the arm keeps its angle and shakes */
+    CHECK(!Z.asleep, "an hour on a bicycle counted as sleep");
+    lp0_sleep_reset(&Z);
+    lie(10, 0, true, 0.002f);
+    lie(0.3f, 0, true, 0.12f);
+    CHECK(Z.asleep, "one twitch of 18 s ended the sleep");
+    lp0_sleep_reset(&Z);
     if (bad)
         printf("%d of %d checks FAILED\n", bad, done);
     else

@@ -11,7 +11,7 @@ Finished files, no compiler needed. **None of them has ever run on a real LOOPØ
 | GreenPAK, U5 (SLG46826V) | `greenpak.hex` | the chip's settings memory | an ESP32, next line |
 | ESP32 that programs the GreenPAK | `greenpak_programmer_esp32.bin` | 0x0 | esptool |
 
-Band firmware 0.12.2. If your band runs 0.12.1 or older, update it: those versions can lose stored minutes and raw signals after a restart when records are damaged.
+Band firmware 0.13.0. **Flash band and charger together:** the charger stops after 15 minutes with an older band, and an older charger does not look for metal again. What else changed: [CHANGELOG](../../CHANGELOG.md).
 Check your download first:
 
 ```bash

@@ -13,15 +13,16 @@ static int get(mt29f_t *d, uint8_t reg, uint8_t *v) {
 }
 /* status register C0h, p.45. Longest waits, p.56: erase 10 ms, program 600 us, read 170 us, power-up 2 ms */
 static int ready(mt29f_t *d, uint8_t *s, int step, int limit) {
-    for (int t = 0; t <= limit; t += step) {
+    int e = MT29F_OK, lost = 0;
+    /* a question that got lost is asked again, the chip may still be at work. Not often: a dead bus takes 0.2 s for each */
+    for (int t = 0; t <= limit && lost < 3; t += step) {
         d->bus.wait_us(d->bus.ctx, step);
-        int e = get(d, 0xC0, s);
-        if (e)
-            return e;
-        if (!(*s & 1))
+        e = get(d, 0xC0, s);
+        lost += e != 0;
+        if (!e && !(*s & 1))
             return MT29F_OK;
     }
-    return MT29F_BUSY;
+    return e ? e : MT29F_BUSY;
 }
 static int row(mt29f_t *d, uint8_t op, uint32_t page) { /* 7 dummy bits, then block and page */
     uint8_t c[4] = {op, (uint8_t)(page >> 16), (uint8_t)(page >> 8), (uint8_t)page};
@@ -32,7 +33,16 @@ static int change(mt29f_t *d, uint8_t op, uint32_t page, uint8_t fail, int step,
     int e = cmd(d, &wren, 1, NULL, NULL, 0);
     e = e ? e : row(d, op, page);
     e = e ? e : ready(d, &s, step, limit);
-    return e ? e : s & fail ? MT29F_FAILED : MT29F_OK;
+    if (e || !(s & fail))
+        return e;
+    /* A chip that lost its power for a moment is locked again, and then every block seems to fail. Unlock it: not the block's fault */
+    uint8_t v = 0;
+    if (get(d, 0xA0, &v) || v) {
+        set(d, 0xB0, 0x10);
+        set(d, 0xA0, 0x00);
+        return MT29F_BUS;
+    }
+    return MT29F_FAILED;
 }
 int mt29f_init(mt29f_t *d) {
     uint8_t s, id[2], c[2] = {0x9F, 0}, rst = 0xFF, v;

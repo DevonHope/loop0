@@ -1,3 +1,5 @@
+import 'package:loop0/loop0.dart' show Night, needAfterNaps;
+
 import 'model/app_model.dart';
 import 'model/history.dart';
 import 'model/radio.dart';
@@ -7,6 +9,25 @@ const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
 
 String longDate(DateTime d) => '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}';
 String shortDay(DateTime d) => _days[d.weekday - 1].substring(0, 3);
+
+/// 0 = Monday
+String dayName(int day) => _days[day];
+
+/// The days of an alarm, Monday = 1, Tuesday = 2, Wednesday = 4 and so on, added up.
+String daysWords(int days) => switch (days) {
+  0 => 'Once',
+  127 => 'Every day',
+  31 => 'Monday to Friday',
+  96 => 'Saturday and Sunday',
+  _ when days & (days - 1) == 0 => 'Every ${_days[days.bitLength - 1]}',
+  _ => [
+    for (var d = 0; d < 7; d++)
+      if (days >> d & 1 == 1) _days[d].substring(0, 3),
+  ].join(', '),
+};
+
+/// The next alarm in a row: Thu 06:45
+String alarmWords(DateTime? next) => next == null ? 'Off' : '${shortDay(next)} ${clockTime(next)}';
 String _two(int n) => n.toString().padLeft(2, '0');
 String clockTime(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 String clockMinutes(int m) => '${_two(m ~/ 60)}:${_two(m % 60)}';
@@ -42,17 +63,65 @@ String signed(num v, [int digits = 0]) {
   return double.parse(s) == 0 ? s : '${v < 0 ? '\u2212' : '+'}$s';
 }
 
+/// 14:00 to 15:30, by the clock where it was
+String span(DayView d, Night n) => '${clockTime(d.at(n.start))} to ${clockTime(d.at(n.end))}';
+
+/// a, b and c
+String _all(List<String> v) => v.length < 2 ? v.join() : '${v.sublist(0, v.length - 1).join(', ')} and ${v.last}';
+
+/// The line under the title of the Sleep screen.
+String nightWords(DayView d) {
+  final s = d.slept;
+  if (s == null) return 'Nothing from last night';
+  final from = d.at(s.night.start), day = dayOf(from) == d.day && from.hour >= 6;
+  return '${day ? 'Longest sleep today' : 'Last night'}, ${s.parts.length > 1 ? 'in ${_count(s.parts.length)} parts' : span(d, s.night)}';
+}
+
+String _count(int n) => n < 6 ? const ['no', 'one', 'two', 'three', 'four', 'five'][n] : '$n';
+
+/// Why the night is longer than the sleep in the chart. Null for a night in one piece.
+String? partWords(DayView d) => switch (d.slept?.parts.length ?? 0) {
+  < 2 => null,
+  2 => 'You slept in two parts, and both count. Heart, movement and stages are from the longer one.',
+  final n => 'You slept in ${_count(n)} parts, and all of them count. Heart, movement and stages are from the longest one.',
+};
+
+/// Why this night needed less sleep than usual. Null when it did not.
+String? needWords(DayView d) {
+  final s = d.slept;
+  if (s == null || s.napsBefore.isEmpty) return null;
+  var named = '';
+  final naps = [
+    for (final n in s.napsBefore)
+      () {
+        final day = dayOf(d.at(n.end - 60)), name = day == d.day ? 'today' : (day == addDays(d.day, -1) ? 'yesterday' : 'on ${_days[day.weekday - 1]}');
+        final again = name == named;
+        named = name;
+        return '${again ? '' : '$name '}from ${span(d, n)}';
+      }(),
+  ];
+  return 'You needed ${hours(d.goals.need - s.need)} less than your usual ${hours(d.goals.need)}, because you napped ${_all(naps)}.';
+}
+
+/// What the naps of this day do for the night to come. Null when there are none.
+String? napWords(DayView d) {
+  final s = d.slept, ahead = s?.naps.where((n) => !s.napsBefore.contains(n)).fold(0, (a, n) => a + n.asleep) ?? 0;
+  return ahead == 0 ? null : 'Naps count for your next night. It needs ${hours(needAfterNaps(d.goals.need, ahead))} instead of ${hours(d.goals.need)}.';
+}
+
 /// The one sentence under the Ready score. It says only what the score's own parts say.
 String todaySentence(DayView d, {required bool hasBand, bool downloading = false}) {
   if (d.readyScore case final r?) {
     final n = d.night!.night, share = n.asleep / d.goals.need, heart = r.variability + r.restingHeart;
+    // Ready looks at the longest sleep and the full need. When the Sleep score counts more than that, the words say so.
+    final alone = d.slept!.parts.length < 2 && d.slept!.napsBefore.isEmpty;
     final slept = share >= 1
-        ? 'You slept as long as you need'
+        ? (alone ? 'You slept as long as you need' : 'Your longest sleep was as long as your full need')
         : share >= 0.9
-        ? 'You slept close to what you need'
+        ? (alone ? 'You slept close to what you need' : 'Your longest sleep was close to your full need')
         : share >= 0.75
-        ? 'You slept less than you need'
-        : 'You slept much less than you need';
+        ? (alone ? 'You slept less than you need' : 'Your longest sleep was shorter than your full need')
+        : (alone ? 'You slept much less than you need' : 'Your longest sleep was much shorter than your full need');
     final settled = heart > 4
         ? 'your heart settled better than on most nights'
         : (heart < -4 ? 'your heart settled less than on most nights' : 'your heart settled about as usual');
@@ -85,9 +154,18 @@ String? lossWords(int undated, int lost) {
   ].join(' ');
 }
 
+/// After deleting on the band. [raw] is null when the raw signals are gone too, otherwise what went wrong with them.
+String eraseWords(String? raw) => switch (raw) {
+  null => 'The band is empty.',
+  'NO_SENSOR' => "The minutes are deleted. The band's memory for raw signals doesn't answer, so what was in it may still be there.",
+  'BUSY' => 'The minutes are deleted, the raw signals are not: the band is busy. Try again in a minute.',
+  _ => 'The minutes are deleted. Whether the raw signals are gone is not certain: the band did not answer. Hold it near your phone and delete once more.',
+};
+
 const String forgetText =
     'Put the band on its charger, then double-tap it four times within 10 seconds. Its lights flash and it buzzes. After that it pairs with the next phone. '
-    'Do this for a new phone, or after you removed LOOP\u00D8 in the Bluetooth settings of this one. Your minutes on the band stay.';
+    'Do this for a new phone, or after you removed LOOP\u00D8 in the Bluetooth settings of this one.\n\nYour minutes and raw signals stay on the band, and the next phone can read them. So can anybody who takes your band and does this. '
+    'Before you give the band away, delete the data on it, under Band, Your data.';
 
 /// What to do when Bluetooth is not there.
 (String, String) radioProblem(RadioState s) => switch (s) {

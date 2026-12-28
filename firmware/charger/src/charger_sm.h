@@ -17,8 +17,17 @@
 #define CH_BAD_MS 40u            /* a reading out of range must last two steps */
 #define CH_METAL_MS 100u
 #define CH_UP_MS 300u
-#define CH_DOWN_MS 2000u
+#define CH_DOWN_MS 5000u         /* longer than the band's 4 s pause, so the drive stays put in it */
 #define CH_FULL_MS 300000u       /* full = 5 minutes of nothing but the band's own small current */
+/* The band keeps quiet for 4.0 s, 10 minutes after the field came on and every 10 minutes from then on. The pack looks for that dip
+ * by the current, not by the clock: its own clock is 2.2 % off at most (datasheet table 3-11). */
+#define CH_CLEAN_MS 500u         /* so long the current must be down */
+#define CH_CLEAN_MAX_MS 900000u  /* no dip down to the quiet current for 15 minutes: metal takes the difference */
+#define CH_GOOD_MS 540000u       /* a clean dip after this forgives earlier faults: 10 minutes, less the clocks' error */
+#define CH_DEAD_MA10 150u        /* less than 15 mA with the field on cannot be: the smallest simulated current is 28 */
+#define CH_DEAD_AMP 40u          /* the same for the coil signal, the smallest simulated one is 84 */
+#define CH_HOT_MS 2000u          /* the USB charger rests (cell too hot or too cold) */
+#define CH_COOL_MS 60000u        /* and this long after that has ended */
 #define CH_SHOW_END_MS 10000u    /* how long "full" or "fault" shows */
 #define CH_FAULT_RETRY_MS 60000u
 #define CH_FAULT_TRIES 3u
@@ -29,8 +38,16 @@
 #define CH_RESTART_MV 3500u      /* and do not start again below this */
 #define CH_LOAD_MV 60u           /* the cell sags about this much while sending [measure] */
 
-enum ch_state { CH_IDLE, CH_SEND, CH_FULL, CH_FAULT, CH_GIVE_UP, CH_EMPTY };
-enum ch_why { CH_OK, CH_NO_CHIP, CH_NO_BAND, CH_METAL, CH_OVERLOAD };
+enum ch_state { CH_IDLE, CH_SEND, CH_FULL, CH_FAULT, CH_GIVE_UP, CH_EMPTY, CH_PAUSE };
+enum ch_why {
+	CH_OK, CH_NO_CHIP, CH_NO_BAND, CH_METAL, CH_OVERLOAD,
+	CH_NO_SENSE,   /* the current or coil reading is dead, or the zero of the current is out of range */
+	CH_LATE_METAL, /* metal that slipped in after the start */
+	CH_TOO_LONG,   /* 4 hours and no end */
+	CH_TEMP,       /* the pack's own cell is too hot or too cold */
+	CH_BOUNCE,     /* the slide switch lost contact for a moment */
+	CH_HUNG,       /* the watchdog restarted the program */
+};
 
 struct ch_in {
 	uint32_t now_ms;
@@ -41,6 +58,7 @@ struct ch_in {
 	bool usb_chg;   /* TP4056 says charging */
 	bool usb_full;  /* TP4056 says full */
 	bool tx_ready;  /* the transmitter answers, its clock runs and the zero of the current reading is taken */
+	bool tx_zero_bad; /* that zero cannot be right: the amplifier or a resistor is broken. tx_ready stays false */
 	bool tx_limit;  /* its regulator limits the current (DS13541 table 91, i_lim) */
 	uint16_t tx_ma10; /* current of the driver, 0.1 mA */
 	uint8_t tx_amp; /* coil signal, steps of 13.02 mVpp on RFI */
@@ -57,16 +75,19 @@ struct ch_deb { bool level; bool raw; uint32_t since; };
 struct ch_sm {
 	enum ch_state st;
 	uint32_t since, show_until, low_since, rf_since, set_since;
-	uint32_t t_bad, t_alone, t_metal, t_up, t_down, t_idle;
+	uint32_t t_bad, t_alone, t_metal, t_up, t_down, t_idle, t_gone, t_dead, t_low, t_clean, t_hot, t_cool;
+	uint32_t sum;   /* of the current readings while it looks for metal */
 	enum ch_why why;
 	uint8_t tries, drive;
-	bool rf, low, show, busy;
+	bool rf, low, show, link, lost, hot;
 	uint16_t first; /* current at the lowest drive, before the band charges in earnest: it tells the gap */
-	uint8_t lvl;
+	uint16_t least; /* the smallest `first` since the pack was slid on */
+	uint8_t lvl, n;
 	struct ch_deb band, button;
 };
 
 void ch_init(struct ch_sm *s, uint32_t now_ms);
+void ch_hung(struct ch_sm *s, uint32_t now_ms); /* instead of ch_init after a watchdog reset: a minute without field first */
 void ch_step(struct ch_sm *s, const struct ch_in *in, struct ch_out *out);
 uint8_t ch_level(uint16_t cell_mv, bool sending, uint8_t last); /* 0..4 lights */
 #endif

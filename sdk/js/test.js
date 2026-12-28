@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import assert from 'node:assert/strict';
-import { Band, BandError, Cmd, Evt, Stream, crc16, decode, encode } from './loop0.js'; import { night, sleep } from './scores.js'; import { stages } from './stages.js'; import { removeHum } from './ecg.js'; import { readFileSync } from 'node:fs';
+import { Band, BandError, Cmd, Evt, Stream, crc16, decode, encode } from './loop0.js'; import { needAfterNaps, night, sleep, sleepDays, sleeps } from './scores.js'; import { stages } from './stages.js'; import { removeHum } from './ecg.js'; import { readFileSync } from 'node:fs';
 const SIM = fileURLToPath(new URL('../../firmware/tests/band_sim', import.meta.url));
 class Sim { constructor(speed, charging, skin, more = [], env = {}) { this.a = [String(speed), charging ? '1' : '0', skin ? '1' : '0', ...more.map(String)]; this.env = { ...process.env, ...env }; }
   async open(on, off) { this.p = spawn(SIM, this.a, { env: this.env }); let b = Buffer.alloc(0); this.p.stdout.on('data', (d) => { b = Buffer.concat([b, d]); while (b.length >= 2 && b.length >= 2 + b.readUInt16LE(0)) { const n = b.readUInt16LE(0); on(new Uint8Array(b.subarray(2, 2 + n))); b = b.subarray(2 + n); } }); this.p.on('exit', off); }
@@ -8,6 +8,9 @@ class Sim { constructor(speed, charging, skin, more = [], env = {}) { this.a = [
 assert.equal(crc16(new TextEncoder().encode('123456789')), 0x29b1); assert.equal(decode(encode(1, 2).fill(0, 4)), null);
 const b = await new Band(new Sim(20)).connect(); const i = await b.info(); assert.equal(i.log_count, 1440);
 await b.setTime(); await b.haptic(14); await b.light([255, 80, 40, 0], 500); await b.showBattery(); await b.setAlarm(new Date(Date.now() + 3600e3)); await b.setAlarm(null); await assert.rejects(b.setAlarm(new Date(1e9)), (e) => e.code === 'BAD_ARGUMENT');
+const list = [{ minute: 420, days: 31, effect: 14 }, { minute: 570, days: 96, effect: 1 }, { minute: 0, days: 0, effect: 123 }], al = await b.setAlarms(list); assert.deepEqual([al.list, al.rings], [list, false]);
+{ const d = new Date(), on = (m) => { for (let k = 0; ; k++) { const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + k, 0, m.minute); if (t > d && (!m.days || (m.days >> ((t.getDay() + 6) % 7)) & 1)) return t / 1000; } }; assert.equal(al.next, Math.min(...list.map(on))); }
+await assert.rejects(b.setAlarms([{ minute: 1440 }]), (e) => e.code === 'BAD_ARGUMENT'); assert.deepEqual((await b.alarms()).list, list); assert.deepEqual(await b.setAlarms([]), { next: 0, rings: false, list: [] });
 const v = []; await new Promise(async (ok) => { b.addEventListener('vitals', (e) => { v.push(e.detail); if (v.length === 25) ok(); }); await b.stream(Stream.VITALS); }); await b.stream(0);
 const hr = v.slice(-10).reduce((s, x) => s + x.hr_x10, 0) / 100; assert.ok(Math.abs(hr - 62) < 4, String(hr));
 const r = await b.sync(); assert.equal(r.length, 1440); assert.equal(r[1439].index, 1439); assert.equal((await b.sync(1400)).length, 40);
@@ -29,6 +32,14 @@ for (const c of JSON.parse(readFileSync(new URL('../restarts.json', import.meta.
   const log = c.log.map(([time, hr_x10, rmssd_ms, flags]) => ({ time, hr_x10, rmssd_ms, flags })), n = night(log), o = c.night;
   assert.deepEqual(n && [n.start, n.end, n.asleepMin, n.inBedMin, n.hrvMs, n.restBpm], o && [o.start, o.end, o.asleep_min, o.in_bed_min, o.hrv_ms, o.rest_bpm], c.name); assert.deepEqual(stages(log), c.stages, c.name);
 }
+// naps, nights in parts and the day a sleep belongs to: as in the Python SDK. test_naps.py there also compares the two on random logs
+for (const c of JSON.parse(readFileSync(new URL('../naps.json', import.meta.url))).cases) {
+  const log = c.log.flatMap(([t, n, h, v, f]) => Array.from({ length: n }, (_, k) => ({ time: t + 60 * k, hr_x10: h && h + (k * 7) % 11, rmssd_ms: v && v + (k % 5), flags: f }))), brief = (n) => n && [n.start, n.end, n.asleepMin, n.inBedMin, n.hrvMs, n.restBpm];
+  assert.deepEqual(brief(night(log)), c.night, c.name); assert.deepEqual(sleeps(log).map(brief), c.sleeps, c.name);
+  assert.deepEqual(sleepDays(log, c.need, (u) => c.zone.findLast((z) => z[0] <= u)[1]).map((d) => ({ day: d.day, night: brief(d.night), parts: d.parts.map(brief), naps: d.naps.map(brief), naps_before: d.napsBefore.map(brief), asleep_min: d.asleepMin, in_bed_min: d.inBedMin, need_min: d.needMin, score: d.score })), c.days, c.name);
+}
+assert.deepEqual([0, 90, 404, 405, 406, 5000].map((x) => needAfterNaps(465, x)), [465, 375, 61, 60, 60, 60]);
+assert.equal(sleepDays(Array.from({ length: 100 }, (_, k) => ({ time: new Date(2026, 11, 24, 12) / 1000 + 60 * k, hr_x10: 520, rmssd_ms: 45, flags: 66 })), 465)[0].day, '2026-12-24'); // the zone of this computer
 assert.equal(sleep(255, 480, 255), 63);
 const hx = JSON.parse(readFileSync(new URL('../ecg_hum.json', import.meta.url))), near = (a, b) => a.length === b.length && a.every((x, i) => (x === null || b[i] === null ? x === b[i] : Math.abs(x - b[i]) <= 1)); // the hum filter, as in Python
 const hc = removeHum(hx.hum), hg = removeHum(hx.hum.map((x, i) => (i >= hx.gap[0] && i < hx.gap[1] ? null : x)));
@@ -62,4 +73,4 @@ assert.deepEqual(await soon(one), { state: 'STOPPED', percent: null, ratio: null
 again.stream(Stream.VITALS); await seen('vitals'); again.stream(0); again.stream(Stream.VITALS); for (let i = 0; i < 3; i++) await seen('vitals'); again.stream(0);
 again.startEcg(5); await seen('ecg'); again.stopEcg(); const ends = []; again.addEventListener('ecg_state', (e) => ends.push(e.detail)); await again.startEcg(5); await soon(new Promise((ok) => again.addEventListener('ecg_state', (e) => e.detail === 'RECORDING' || ok()))); assert.deepEqual(ends, ['RECORDING', 'FINISHED']); again.close();
 await soon(new Promise((ok) => { fb.addEventListener('motion', ({ detail: d }) => { assert.deepEqual(d, { uptime_ms: 1234, x: 1, y: -0.5, z: 0 }); ok(); }); fb.stream(Stream.MOTION); }));
-console.log(`js SDK: all passed. live rate ${hr.toFixed(1)} (simulated 62), 1440 records, blood oxygen ${ox.percent} (simulated 97), ECG ${n} samples, ${pg.length} raw pages, ECG refused on charger and with frame on skin, sleep stages, nights with a restart and hum filter as in Python, weak and dead links`);
+console.log(`js SDK: all passed. live rate ${hr.toFixed(1)} (simulated 62), 1440 records, blood oxygen ${ox.percent} (simulated 97), ECG ${n} samples, ${pg.length} raw pages, ECG refused on charger and with frame on skin, sleep stages, nights with a restart, naps and hum filter as in Python, weak and dead links`);

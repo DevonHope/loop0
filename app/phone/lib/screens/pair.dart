@@ -20,6 +20,10 @@ class PairScreen extends StatefulWidget {
   State<PairScreen> createState() => _PairScreenState();
 }
 
+/// How long the question "is it yours?" may stand. The band ends a link that stays without pairing after two minutes (firmware/app/src/ble.c), and the
+/// phone's own question to pair may take one of them.
+const Duration askFor = Duration(seconds: 50);
+
 class _PairScreenState extends State<PairScreen> {
   _Step _step = _Step.start;
   String _title = '', _text = '';
@@ -29,13 +33,14 @@ class _PairScreenState extends State<PairScreen> {
   final Set<String> _notMine = {};
   String? _id;
   BandLink? _link;
-  Timer? _run;
+  Timer? _run, _wait;
   int _light = 0, _round = 0;
   late final AppModel _m = AppScope.read(context);
 
   @override
   void dispose() {
     _run?.cancel();
+    _wait?.cancel();
     _round++;
     if (_step == _Step.mine) unawaited(_link?.close());
     super.dispose();
@@ -45,6 +50,7 @@ class _PairScreenState extends State<PairScreen> {
     if (!mounted) return;
     setState(() => _step = s);
     _run?.cancel();
+    _wait?.cancel();
     if (s == _Step.mine || s == _Step.searching || s == _Step.pairing) {
       _run = Timer.periodic(const Duration(milliseconds: 240), (_) => setState(() => _light++));
     }
@@ -104,6 +110,11 @@ class _PairScreenState extends State<PairScreen> {
     _id = best!.id;
     _link = l;
     _go(_Step.mine);
+    _wait = Timer(askFor, () {
+      _round++;
+      unawaited(l.close().catchError((_) {}));
+      _fail('Still there?', 'The band does not wait long for an answer. Look again, it only takes a moment.');
+    });
   }
 
   Future<void> _pair() async {

@@ -135,6 +135,19 @@ void main() {
     expect(gone, 1);
   });
 
+  test('the band lets go while the app still asks whether it is yours: it connects again before it pairs', () async {
+    final l = r.band('x');
+    var gone = 0;
+    await l.link();
+    p.updateConnection('x', false);
+    await Future<void>.delayed(Duration.zero);
+    await l.open((_) {}, () => gone++);
+    expect(p.calls, ['connect', 'connect', 'discover', 'pair', 'listen $uuidEvent']);
+    p.updateConnection('x', false);
+    await Future<void>.delayed(Duration.zero);
+    expect(gone, 1);
+  });
+
   test('errors of the library: the app goes on trying, and a failed write is an error of the band kit', () async {
     p.connects = false;
     final home = Directory.systemTemp.createTempSync('loop0_ble'), s = Store(home);

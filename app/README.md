@@ -15,17 +15,19 @@ More screens:
 | | | | |
 |---|---|---|---|
 | ![Today](screens/1-today.png) | ![Ready](screens/2-ready.png) | ![Effort](screens/3-effort.png) | ![Sleep](screens/4-sleep.png) |
-| ![Wake-up buzz](screens/4b-alarm.png) | ![Body](screens/5-body.png) | ![Blood oxygen, estimated](screens/5d-oxygen-done.png) | ![ECG, recording](screens/6c-recording.png) |
+| ![Alarms](screens/4b-alarm.png) | ![Body](screens/5-body.png) | ![Blood oxygen, estimated](screens/5d-oxygen-done.png) | ![ECG, recording](screens/6c-recording.png) |
 | ![ECG, saved](screens/6d-saved.png) | ![Band](screens/7-band.png) | ![Your data](screens/7b-data.png) | ![First connection](screens/8-first-connection.png) |
 
 The first ten were taken on a simulated iPhone and an Android emulator, the others by the app's own screen test. All data in them is made up.
 
 - **Today**: recovery (Ready), strain (Effort), heart rate and sleep. Every score shows the sum behind it, from 0 to 100
 - **Live pulse**, and last night against your own usual range
+- **Naps** of an hour or more are listed and lower the sleep you need in the next night. A night in two parts counts as one ([rules](../docs/signals.md#nights-naps-and-days))
 - **Sleep stages**, a rough estimate: 63 of 100 minutes match a sleep lab, on recordings from another watch ([how](../docs/sleep-and-rhythm.md))
 - **Blood oxygen** on request, as an estimate without calibration ([why](../docs/blood-oxygen.md))
 - **ECG**, 30 seconds, upright on either wrist, mains hum taken out. Share it as a page for a doctor (PDF, 25 mm/s) or as numbers
-- **Wake-up buzz**, find my band, restart the band, battery
+- **Alarms**: up to 8 wake-up buzzes, each with its days. The band keeps them without the phone
+- **Find my band**, restart the band, battery
 - **Your data**: every minute and the raw signals as CSV. Delete it all with one button
 
 To run it, with or without a band: [`phone/README.md`](phone/README.md).

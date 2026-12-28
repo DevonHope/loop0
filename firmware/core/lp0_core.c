@@ -146,7 +146,7 @@ void lp0_minute_push(lp0_minute_t *m, uint16_t hr_x10) {
     m->n += hr_x10 > 0;
 }
 uint16_t lp0_minute_take(lp0_minute_t *m) {
-    uint16_t hr = m->n ? (uint16_t)((m->sum + m->n / 2) / m->n) : 0;
+    uint16_t hr = m->n >= LP0_MINUTE_CLEAR ? (uint16_t)((m->sum + m->n / 2) / m->n) : 0;
     m->sum = m->n = 0;
     return hr;
 }
@@ -214,29 +214,49 @@ static uint32_t addr(const lp0_log_t *l, uint32_t i) {
 static uint32_t le32(const uint8_t *b) {
     return b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
 }
-/* 0 good, -1 blank or a failed read, -2 damaged. Rubbish has a right checksum once in 65,536 places, so the number must
- * belong to the place as well */
+/* 0 good, -1 blank, -2 damaged, -3 cannot be read, tried three times. Never take -3 for blank: blank places get erased.
+ * Rubbish has a right checksum once in 65,536 places, so the number must belong to the place as well */
 static int raw_get(lp0_log_t *l, uint32_t slot, uint8_t *b) {
-    if (l->f->read(addr(l, slot), b, LP0_REC))
-        return -1;
+    int tries = 3;
+    while (l->f->read(addr(l, slot), b, LP0_REC))
+        if (!--tries)
+            return -3;
     for (int i = 0; i < LP0_REC; i++)
         if (b[i] != 0xFF)
             return lp0_crc16(b, 18) == (b[18] | b[19] << 8) && le32(b) % l->slots == slot % l->slots ? 0 : -2;
     return -1;
 }
-int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f) {
+/* Erased by the phone: this in place of a minute says that everything before it is gone, also when the power fails before
+ * the old sectors are erased. No real minute has these flags. It carries the numbers over a restart too */
+static void mark_pack(uint8_t b[LP0_REC], uint32_t i) {
+    memset(b, 0xFF, 18);
+    for (int k = 0; k < 4; k++)
+        b[k] = (uint8_t)(i >> 8 * k), b[4 + k] = 0;
+}
+static bool is_mark(const uint8_t *b) {
+    uint8_t m[LP0_REC];
+    mark_pack(m, le32(b));
+    return !memcmp(b, m, 18);
+}
+static int find_end(lp0_log_t *l, const lp0_flash_t *f) {
     l->f = f;
     l->per = f->sector / LP0_REC;
     l->slots = f->size / f->sector * l->per;
     l->next = l->first = l->wipe = 0;
+    l->marking = false;
     uint8_t b[LP0_REC];
-    bool any = false;
+    bool any = false, marked = false;
+    uint32_t mark = 0;
     uint32_t hi = 0;
     for (uint32_t s = 0; s < l->slots; s += l->per)
         for (uint32_t k = 0; k < l->per; k++) {
             int e = raw_get(l, s + k, b);
+            if (e == -3) /* what cannot be read may be the newest minutes */
+                return -1;
             if (e == 0) {
                 uint32_t i = le32(b);
+                if (is_mark(b) && (!marked || i > mark))
+                    marked = true, mark = i;
                 if (!any || i > hi)
                     hi = i;
                 any = true;
@@ -248,45 +268,103 @@ int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f) {
     if (!any)
         return 0;
     uint32_t i = hi;
-    for (uint32_t k = 0; k < l->per; k++)
-        if (raw_get(l, hi / l->per * l->per + k, b) == 0 && le32(b) > i)
+    for (uint32_t k = 0; k < l->per; k++) {
+        int e = raw_get(l, hi / l->per * l->per + k, b);
+        if (e == -3)
+            return -1;
+        if (e == 0 && le32(b) > i)
             i = le32(b);
+    }
     l->next = i + 1;
     while (l->next % l->per) { /* step over a slot that a power cut left half written */
-        if (l->f->read(addr(l, l->next), b, LP0_REC))
+        int e = raw_get(l, l->next, b);
+        if (e == -3)
             return -1;
-        bool blank = true;
-        for (int q = 0; q < LP0_REC; q++)
-            blank &= b[q] == 0xFF;
-        if (blank)
+        if (e == -1)
             break;
         l->next++;
     }
     uint32_t keep = l->slots - l->per, cur = (l->next - 1) / l->per * l->per; /* start of the sector in use */
     l->first = cur > keep ? cur - keep : 0;
+    for (; l->first < cur; l->first += l->per) { /* erased sectors: a phone that starts from the first one would wait in vain */
+        int e = -1;
+        for (uint32_t k = 0; k < 5 && e == -1; k++)
+            e = raw_get(l, l->first + k, b);
+        if (e == -3)
+            return -1;
+        if (e != -1)
+            break;
+    }
+    if (marked) { /* and finish the erasing */
+        if (l->first <= mark)
+            l->first = mark + 1;
+        l->wipe0 = mark / l->per;
+        l->wipe = f->size / f->sector - 1;
+    }
     return 0;
 }
-int lp0_log_add(lp0_log_t *l, lp0_log_record_t *r) {
-    if (l->next % l->per == 0) {
+int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f) {
+    int e = find_end(l, f);
+    if (e)
+        l->f = NULL; /* so that nothing can be written */
+    return e;
+}
+static int put(lp0_log_t *l, uint8_t b[LP0_REC], bool mark) {
+    uint8_t is[LP0_REC];
+    while (l->next % l->per == 0) {
+        /* Look before erasing. Newer minutes than the end we know mean that the search at the start went wrong: go on behind them */
+        uint32_t end = l->next;
+        for (uint32_t k = 0; k < l->per && !mark; k++) {
+            int e = raw_get(l, l->next + k, is);
+            if (e == -3)
+                return -1;
+            if (e == 0 && le32(is) >= end)
+                end = le32(is) + 1;
+        }
+        if (end != l->next) {
+            l->next = end;
+            continue;
+        }
         if (l->f->erase(addr(l, l->next)))
             return -1;
         uint32_t keep = l->slots - l->per;
         if (l->next > keep && l->next - keep > l->first) /* after an erase, first stays where it is */
             l->first = l->next - keep;
+        break;
     }
-    r->index = l->next;
-    uint8_t b[LP0_REC];
-    lp0_log_record_pack(r, b);
+    for (int k = 0; k < 4; k++)
+        b[k] = (uint8_t)(l->next >> 8 * k);
     uint16_t c = lp0_crc16(b, 18);
     b[18] = (uint8_t)c;
     b[19] = (uint8_t)(c >> 8);
-    int e = l->f->write(addr(l, l->next), b, LP0_REC);
+    l->f->write(addr(l, l->next), b, LP0_REC);
+    int e = raw_get(l, l->next, is); /* this flash does not say when a write fails, so look */
+    if (e == -1 || e == -3)
+        return -1; /* nothing there: the same place next time. A row of blank places would hide what follows */
     l->next++;
+    return e;
+}
+static int put_mark(lp0_log_t *l) {
+    uint8_t b[LP0_REC];
+    mark_pack(b, l->next);
+    if (put(l, b, true))
+        return l->next = l->wipe0 * l->per, -1; /* damaged: once more, in the sector erased again */
+    l->first = l->next;
+    l->marking = false;
+    return 0;
+}
+int lp0_log_add(lp0_log_t *l, lp0_log_record_t *r) {
+    if (!l->f || (l->marking && put_mark(l)))
+        return -1;
+    uint8_t b[LP0_REC];
+    lp0_log_record_pack(r, b);
+    int e = put(l, b, false);
+    r->index = le32(b);
     return e;
 }
 int lp0_log_get(lp0_log_t *l, uint32_t i, lp0_log_record_t *r) {
     uint8_t b[LP0_REC];
-    if (i < l->first || i >= l->next || raw_get(l, i, b) || le32(b) != i)
+    if (!l->f || i < l->first || i >= l->next || raw_get(l, i, b) || le32(b) != i || is_mark(b))
         return -1;
     r->index = i;
     r->time = le32(b + 4);
@@ -298,35 +376,48 @@ int lp0_log_get(lp0_log_t *l, uint32_t i, lp0_log_record_t *r) {
     r->flags = b[17];
     return 0;
 }
-int lp0_log_clear(lp0_log_t *l) {
-    uint32_t s = (l->next + l->per - 1) / l->per; /* numbers go on, so a phone that asks "since 1440" misses nothing */
-    if (l->f->erase(addr(l, s * l->per)))
+int lp0_log_clear(lp0_log_t *l) { /* no writing here: the charger may want its quiet seconds */
+    if (!l->f)
         return -1;
-    l->next = l->first = s * l->per;
-    l->wipe0 = s;
+    l->wipe0 = (l->next + l->per - 1) / l->per; /* numbers go on, so a phone that asks "since 1440" misses nothing */
+    l->next = l->first = l->wipe0 * l->per;
     l->wipe = l->f->size / l->f->sector - 1;
+    l->marking = true;
     return 0;
 }
-/* 2,048 sectors at 45 ms (W25Q64JW, tSE) take a minute and a half, and the watchdog allows 4 s: so one sector a
- * call, oldest-to-be-reused last. Blank sectors are skipped. If the power fails half way, the old records that are
- * left show up again, below the new ones, and can be erased again. */
+/* 2,048 sectors at 45 ms (W25Q64JW, tSE) take minutes, and the watchdog allows 4 s: so one sector a call,
+ * oldest-to-be-reused last. Blank sectors are skipped. First of all the mark: if the power fails half way, the old
+ * minutes that are left stay hidden, and lp0_log_open goes on erasing. */
 void lp0_log_tick(lp0_log_t *l) {
     uint8_t b[64];
-    if (!l->wipe)
+    if (!l->f || !l->wipe)
         return;
+    if (l->marking) {
+        put_mark(l);
+        return;
+    }
     if (l->wipe <= l->next / l->per - l->wipe0) { /* the new log has got here and erased it itself */
         l->wipe = 0;
         return;
     }
-    uint32_t a = (l->wipe0 + l->wipe) % (l->f->size / l->f->sector) * l->f->sector;
+    uint32_t s = (l->wipe0 + l->wipe) % (l->f->size / l->f->sector);
+    for (uint32_t k = 0; k < 5; k++) { /* never a minute that is newer than the mark, whatever went wrong before */
+        int e = raw_get(l, s * l->per + k, b);
+        if (e == -3)
+            return;
+        if (e == 0 && le32(b) >= l->wipe0 * l->per) {
+            l->wipe--;
+            return;
+        }
+    }
     bool blank = true;
     for (uint32_t i = 0; i < l->f->sector && blank; i += sizeof b) {
-        blank = !l->f->read(a + i, b, sizeof b);
+        blank = !l->f->read(s * l->f->sector + i, b, sizeof b);
         for (size_t k = 0; k < sizeof b; k++)
             blank &= b[k] == 0xFF;
     }
-    if (!blank)
-        l->f->erase(a);
+    if (!blank && l->f->erase(s * l->f->sector))
+        return; /* the same one next time */
     l->wipe--;
 }
 /* --------------------------------------------------------------- on a wrist? */
@@ -416,6 +507,72 @@ static void alarm_off(lp0_dev_t *d) {
     d->alarm_on = false;
     lp0_event(d, LP0_EVT_ALARM_STATE, &e, 1);
 }
+static void alarm_start(lp0_dev_t *d, uint8_t effect) {
+    uint8_t e = 1;
+    d->alarm_on = true;
+    d->alarm_ring = effect;
+    d->alarm_t0 = d->now_ms;
+    d->alarm_buzz = d->now_ms - LP0_ALARM_BUZZ_MS;
+    lp0_event(d, LP0_EVT_ALARM_STATE, &e, 1);
+}
+#define DAY_S 86400u
+static uint32_t local_s(const lp0_dev_t *d, uint32_t unix_s) {
+    return unix_s + (uint32_t)(d->tz_min * 60);
+}
+/* does this entry ring on the day of this local time? 1 Jan 1970 was a Thursday, and Monday is bit 0 */
+static bool rings_on(const lp0_alarm_entry_t *a, uint32_t local) {
+    return !a->days || a->days >> (local / DAY_S + 3) % 7 & 1;
+}
+/* Rings what fell due since the last look. After every change of unix_s, before the zone or the list may change: so no change can swallow one. */
+static void alarms_due(lp0_dev_t *d) {
+    uint32_t now = d->unix_s, here = local_s(d, now), newest = 0;
+    if (now < LP0_CLOCK_SET) {
+        d->alarms_from = 0;
+        return;
+    }
+    if (d->alarms_rang > now + LP0_ALARM_LATE_S) /* the clock was far ahead: that ring says nothing about today */
+        d->alarms_rang = 0;
+    if (!d->alarms_from || d->alarms_from > now)
+        d->alarms_from = now;
+    if (d->alarms_from == now)
+        return;
+    int n = 0;
+    for (int i = 0; i < d->alarms_n; i++) {
+        lp0_alarm_entry_t a = d->alarms[i];
+        uint32_t ago = (here - a.minute * 60u) % DAY_S, at = now - ago; /* when the clock last showed that minute */
+        if (ago <= LP0_ALARM_LATE_S && at > d->alarms_from && at > d->alarms_rang && rings_on(&a, here - ago)) {
+            if (!newest)
+                alarm_start(d, a.effect);
+            if (at > newest)
+                newest = at;
+            if (!a.days)
+                continue; /* once, and it leaves the list */
+        }
+        d->alarms[n++] = a;
+    }
+    d->alarms_n = (uint8_t)n;
+    d->alarms_from = now;
+    if (newest)
+        d->alarms_rang = newest;
+}
+uint32_t lp0_alarms_next(const lp0_dev_t *d) {
+    uint32_t from = d->unix_s, best = 0;
+    if (from < LP0_CLOCK_SET)
+        return 0;
+    if (d->alarms_rang > from && d->alarms_rang - from <= LP0_ALARM_LATE_S) /* the clock was put back a little */
+        from = d->alarms_rang;
+    uint32_t here = local_s(d, from), midnight = here - here % DAY_S;
+    for (int i = 0; i < d->alarms_n; i++)
+        for (uint32_t k = 0; k <= 7; k++) {
+            uint32_t t = midnight + k * DAY_S + d->alarms[i].minute * 60u;
+            if (t <= here || !rings_on(&d->alarms[i], t))
+                continue;
+            if (!best || t < best)
+                best = t;
+            break;
+        }
+    return best ? best - (uint32_t)(d->tz_min * 60) : 0;
+}
 void lp0_receive(lp0_dev_t *d, const uint8_t *f, size_t n) {
     if (n < 5 || f[2] != n - 5 || lp0_crc16(f, n - 2) != (f[n - 2] | f[n - 1] << 8)) {
         reply(d, n ? f[0] & 0x7F : 0, n > 1 ? f[1] : 0, LP0_ST_BAD_FRAME, 0, 0);
@@ -438,6 +595,9 @@ void lp0_receive(lp0_dev_t *d, const uint8_t *f, size_t n) {
         break;
     case LP0_CMD_SET_TIME:
         NEED(6) d->set_time(d, le32(p), (int16_t)(p[4] | p[5] << 8));
+        d->unix_s = le32(p); /* now, not at the next tick: an ALARM can come right behind it */
+        alarms_due(d); /* still in the old zone: a small step of the clock may pass an alarm */
+        d->tz_min = (int16_t)(p[4] | p[5] << 8);
         break;
     case LP0_CMD_STREAM:
         NEED(1) if (p[0] & ~7) {
@@ -531,6 +691,31 @@ void lp0_receive(lp0_dev_t *d, const uint8_t *f, size_t n) {
             alarm_off(d);
         d->alarm_at = at;
         d->alarm_effect = p[4];
+        break;
+    }
+    case LP0_CMD_ALARMS: {
+        if (l) { /* checked as a whole first: a wrong list changes nothing */
+            if (p[0] > LP0_ALARMS || l != 1 + p[0] * LP0_ALARM_ENTRY_SIZE) {
+                st = LP0_ST_BAD_ARGUMENT;
+                break;
+            }
+            lp0_alarm_entry_t a[LP0_ALARMS] = {0};
+            for (int i = 0; i < p[0]; i++) {
+                const uint8_t *q = p + 1 + i * LP0_ALARM_ENTRY_SIZE;
+                a[i] = (lp0_alarm_entry_t){.minute = (uint16_t)(q[0] | q[1] << 8), .days = q[2], .effect = q[3]};
+                if (a[i].minute >= 1440 || a[i].days > 127 || a[i].effect < 1 || a[i].effect > 123)
+                    st = LP0_ST_BAD_ARGUMENT;
+            }
+            if (st)
+                break;
+            memcpy(d->alarms, a, sizeof a);
+            d->alarms_n = p[0];
+        }
+        lp0_alarms_info_t i = {.next = lp0_alarms_next(d), .rings = d->alarm_on, .count = d->alarms_n};
+        lp0_alarms_info_pack(&i, o);
+        on = LP0_ALARMS_INFO_SIZE;
+        for (int k = 0; k < d->alarms_n; k++, on += LP0_ALARM_ENTRY_SIZE)
+            lp0_alarm_entry_pack(&d->alarms[k], o + on);
         break;
     }
     case LP0_CMD_LOG_INFO:
@@ -655,26 +840,41 @@ bool lp0_ecg_tick(lp0_dev_t *d) {
     }
     return s->ecg_phase == 2;
 }
+int lp0_ecg_place(lp0_dev_t *d, lp0_ecg_place_t *p, uint32_t now, int more) {
+    if (more <= 0)
+        return 0;
+    if (!p->run) {
+        *p = (lp0_ecg_place_t){.run = true, .t0 = now - (uint32_t)more * 1000 / LP0_ECG_HZ};
+    } else if (p->gap) {
+        uint32_t here = (uint32_t)((uint64_t)(now - p->t0) * LP0_ECG_HZ / 1000), sent = p->n / 32 * 32;
+        here = here > sent + (uint32_t)more ? here - (uint32_t)more : sent; /* place of the first new sample */
+        uint32_t blocks = (here - sent + 31) / 32;
+        d->seq += (uint8_t)blocks;
+        p->n = sent + blocks * 32;
+        p->skip = (int)(p->n - here);
+        p->gap = false;
+    }
+    int drop = p->skip < more ? p->skip : more;
+    p->skip -= drop;
+    p->n += (uint32_t)(more - drop);
+    return drop;
+}
 /* ----------------------------------------------------------- alarm, charging watch */
 void lp0_alarm_tick(lp0_dev_t *d) {
     if (d->alarm_at && d->unix_s >= d->alarm_at) {
         bool late = d->unix_s - d->alarm_at > LP0_ALARM_LATE_S;
         d->alarm_at = 0;
-        if (!late) {
-            d->alarm_on = true;
-            d->alarm_t0 = d->now_ms;
-            d->alarm_buzz = d->now_ms - LP0_ALARM_BUZZ_MS;
-            uint8_t e = 1;
-            lp0_event(d, LP0_EVT_ALARM_STATE, &e, 1);
-        }
+        if (!late)
+            alarm_start(d, d->alarm_effect);
     }
+    alarms_due(d);
     if (!d->alarm_on)
         return;
     if (d->now_ms - d->alarm_t0 >= LP0_ALARM_LEN_MS) {
         alarm_off(d);
     } else if ((int32_t)(d->now_ms - d->alarm_buzz) >= LP0_ALARM_BUZZ_MS) {
         d->alarm_buzz = d->buzz_ms = d->now_ms;
-        d->haptic(d, d->alarm_effect);
+        d->haptic(d, d->alarm_ring);
     }
 }
 bool lp0_double_tap(lp0_dev_t *d) {
@@ -688,14 +888,12 @@ bool lp0_double_tap(lp0_dev_t *d) {
     return false;
 }
 bool lp0_charge_stuck(lp0_charge_t *c, uint32_t now, bool charging, uint8_t pct) {
-    if (!charging || !c->was || pct > c->pct) { /* just put on, or it gained: the clock starts again */
+    if (!charging || !c->was || pct > c->pct || pct >= 95) { /* just put on, it gained, or it is full: the clock starts again */
         c->was = charging;
         c->pct = pct;
         c->t0 = now;
         return false;
     }
-    if (pct >= 95)
-        return false;
     if (now - c->t0 < LP0_CHARGE_WAIT_MS)
         return false;
     c->t0 = now - LP0_CHARGE_WAIT_MS; /* stays true across the 49-day clock wrap */
@@ -736,7 +934,10 @@ static bool room(lp0_dev_t *d) {
     return !d->room || d->room(d);
 }
 bool lp0_log_pump(lp0_dev_t *d, int budget) {
-    while (d->log_left && budget-- && room(d)) {
+    int look = 100; /* missing ones cost a read, not a frame: long gaps must not take longer than the phone waits */
+    while (d->log_left && budget && look-- && room(d)) {
+        if (d->frame_max && d->frame_max < LP0_LOG_RECORD_SIZE + 5) /* the link takes no whole record yet. Sent, they would be lost */
+            break;
         if (d->log_left == 1) {
             uint8_t e[4];
             for (int i = 0; i < 4; i++)
@@ -750,6 +951,7 @@ bool lp0_log_pump(lp0_dev_t *d, int budget) {
             uint8_t b[LP0_LOG_RECORD_SIZE];
             lp0_log_record_pack(&r, b);
             lp0_event(d, LP0_EVT_LOG_RECORD, b, sizeof b);
+            budget--;
         }
         d->log_pos++;
         d->log_left--;
@@ -758,16 +960,24 @@ bool lp0_log_pump(lp0_dev_t *d, int budget) {
 }
 bool lp0_raw_pump(lp0_dev_t *d, int budget) {
     uint8_t b[LP0_MAX_PAYLOAD];
-    int most = sizeof b - 6;
-    if (d->frame_max && d->frame_max < sizeof b + 5)
-        most = d->frame_max > 11 + 5 ? d->frame_max - 11 : 5; /* 5 frame bytes and 6 in front of the data */
     while (d->raw_left && budget-- && room(d)) {
+        int most = sizeof b - 6; /* after room(): that is what learns the size of this link */
+        if (d->frame_max && d->frame_max < sizeof b + 5)
+            most = d->frame_max > 11 + 5 ? d->frame_max - 11 : 5; /* 5 frame bytes and 6 in front of the data */
         for (int i = 0; i < 4; i++)
             b[i] = (uint8_t)(d->raw_pos >> 8 * i);
         if (d->raw_left == 1) {
             d->raw_left = 0;
             lp0_event(d, LP0_EVT_RAW_END, b, 4);
             break;
+        }
+        if (!d->raw_off) { /* thousands of erased pages one by one would take longer than the phone waits */
+            uint32_t skip = lp0_raw_after(d->raw, d->raw_pos) - d->raw_pos;
+            skip = skip < d->raw_left - 1 ? skip : d->raw_left - 1;
+            d->raw_pos += skip;
+            d->raw_left -= skip;
+            if (skip)
+                continue;
         }
         if (!d->raw_off)
             d->raw_len = lp0_raw_length(d->raw, d->raw_pos);

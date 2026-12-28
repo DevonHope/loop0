@@ -43,6 +43,9 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 | Mains hum in the ECG | By simulation about a quarter of a beat. The app takes a steady hum out |
 | Charger pack: radio noise with the USB cable in | Could be 10 dB over the limit by a rough calculation. Only a lab can tell |
 | Light through the four bent guides | One bends by 45°, which is our limit |
+| Charger pack: the limit for "no band on the coil", on every pack | C15 and C16 (5 %) move the coil reading by 9 %, and the limit has 7 to 9 % to spare. 1 % parts would do as well |
+| Charger pack: does a new CH32V003 start with the error light on pin 1? | Pin 1 is the reset pin until `minichlink -D` has run, and the light with R16 (1 kΩ) may pull it low. Try it on the first board before building more |
+| Charger pack: how hot a coin gets that slips in later | Up to 0.93 W for up to 15 minutes by simulation |
 | Motor drive level | The firmware's voltage limits were chosen for an earlier motor |
 | Charging: tuning of both coils (C11, C13, C51), metal check, radio emissions | Only calculated and simulated ([charging.md](charging.md)) |
 
@@ -52,15 +55,20 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 - Try the phone app with a real band. So far it has only talked to the firmware running on a computer, not over Bluetooth.
 - Run it on the chip. It compiles for the Apollo4 and the CH32V003, and has never run on either.
 - **Restart from the phone** works only on a band with the update service, so not with `band.hex`. That would need a command of its own in the protocol. It has only run on a computer.
-- **Memory at the start.** Two things are left:
-  - Reads that fail five times in a row count as blank, and good minutes can then be erased.
-  - A minute log full of rubbish makes every start take 11 s or more, and a raw log full of rubbish slows the first seconds. A new chip is blank and takes about 0.3 s. Measure the start on a board.
+- **A full memory at the start.** A minute log full of rubbish makes every start take 11 s or more. A new chip is blank and takes about 0.3 s. Measure the start on a board.
+- **From the audit of 0.13, not done yet:**
+  - Only the main loop is watched. If the radio's or the motion sensor's thread hangs alone, nobody restarts the band. A radio that no phone can find does restart it.
+  - A motion chip that resets itself is reported as a fault and works again after the next start of the band.
+  - A very empty cell is first filled with 2.5 mA, the charger chip's own setting. Ask the maker of the cell what it wants.
+  - How much memory each thread really needs: measure it on the first board.
 - Deep sleep: the battery estimate depends on it, and it has never run on a chip.
+- **Phones and the radio:** measure on a real band whether iPhone and Android come back and encrypt within 30 seconds, how long an update takes, and whether the slow link returns after it. Try a hidden Bluetooth address.
 - **Update over Bluetooth** has only run on a computer. Try it on a board first: a power cut in the middle, and a firmware whose radio does not start.
 - **Variability in noisy light** still reads too high. On real wrist data, one person asleep with another band's sensor, 10 of 428 readings were more than twice too high, 37 of 455 without the new filter ([LeonardSEO's test](https://github.com/Het-Bhavsar/loop0/pull/5#issuecomment-8145256469)). More people and our own sensor are still to come.
 - Breathing rate.
 - How hard a double tap must be: set it on a real band.
 - Try pulse, variability and sleep on people, beside a chest strap, still and moving.
+- Naps: find out how often lying still for an hour passes for one. If that is rare, shorter naps can count too.
 
 ## Case
 

@@ -64,6 +64,7 @@ class _BleLink implements BandLink {
   final String id;
   StreamSubscription<Uint8List>? _frames;
   StreamSubscription<bool>? _state;
+  void Function()? _gone;
   bool _linked = false, _updates = false;
 
   /// what one write holds; 20 until the phone and the band have agreed on more
@@ -78,16 +79,19 @@ class _BleLink implements BandLink {
     if (_linked) return;
     await UniversalBle.connect(id, timeout: const Duration(seconds: 30));
     _linked = true;
+    // from here on, not only once it is open: the band lets go of a phone that waits too long before it pairs
+    await _state?.cancel();
+    _state = UniversalBle.connectionStream(id).listen((on) {
+      if (on) return;
+      _linked = false;
+      _gone?.call();
+    });
   }
 
   @override
   Future<void> open(void Function(Uint8List) onFrame, void Function() onClose) async {
-    await link();
-    _state = UniversalBle.connectionStream(id).listen((on) {
-      if (on) return;
-      _linked = false;
-      onClose();
-    });
+    await link(); // again, if the band has let go meanwhile
+    _gone = onClose;
     _updates = _BleUpdate.isIn(await UniversalBle.discoverServices(id));
     // our longest frame is 241 bytes; Android starts at 20. An iPhone picks the size itself and the band adapts.
     try {
@@ -106,6 +110,7 @@ class _BleLink implements BandLink {
 
   @override
   Future<void> close() async {
+    _gone = null;
     await _frames?.cancel();
     await _state?.cancel();
     await _update.close();
