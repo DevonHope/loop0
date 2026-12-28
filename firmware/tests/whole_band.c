@@ -223,7 +223,7 @@ static int up_n, down_n;
 int bt_enable(void (*cb)(int)) { return on_ready = cb, 0; }
 int settings_load(void) { return have_address = true, 0; }
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *a, size_t n, const struct bt_data *s, size_t m) {
-    MUST(p->opt == BT_LE_ADV_OPT_CONN && n == 2 && m == 1, "advertising");
+    MUST(p->opt == BT_LE_ADV_OPT_CONN && n == 3 && m == 1, "advertising");
     size_t len = 0;
     for (size_t i = 0; i < n; i++)
         len += a[i].len + 2u;

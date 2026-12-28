@@ -55,6 +55,8 @@ uint16_t bt_gatt_get_mtu(struct bt_conn *c);
 struct bt_gatt_attr *bt_gatt_find_by_uuid(const struct bt_gatt_attr *a, uint16_t n, const struct bt_uuid *u);
 extern const struct bt_uuid uuid_hr;
 #define BT_UUID_HRS_MEASUREMENT (&uuid_hr)
+#define BT_UUID_HRS_VAL 0x180d
+#define BT_UUID_16_ENCODE(v) ((uint8_t)((v) & 0xff)), ((uint8_t)(((v) >> 8) & 0xff))
 #define BT_ATT_ERR_INVALID_OFFSET 7
 #define BT_GATT_ERR(e) (-(e))
 enum { BT_GATT_PERM_NONE, BT_GATT_PERM_READ, BT_GATT_PERM_WRITE, BT_GATT_PERM_WRITE_ENCRYPT = 8 };
@@ -67,7 +69,7 @@ struct svc { const struct bt_gatt_attr *attrs; };
 struct bt_data { uint8_t type, len; const uint8_t *data; };
 #define BT_DATA(t, d, l) {(t), (l), (const uint8_t *)(d)}
 #define BT_DATA_BYTES(t, ...) BT_DATA(t, ((uint8_t[]){__VA_ARGS__}), sizeof((uint8_t[]){__VA_ARGS__}))
-enum { BT_DATA_FLAGS = 1, BT_DATA_UUID128_ALL = 7, BT_DATA_NAME_COMPLETE = 9, BT_LE_AD_GENERAL = 2, BT_LE_AD_NO_BREDR = 4, BT_LE_ADV_OPT_CONN = 1, BT_ID_DEFAULT = 0 };
+enum { BT_DATA_FLAGS = 1, BT_DATA_UUID16_SOME = 2, BT_DATA_UUID128_ALL = 7, BT_DATA_NAME_COMPLETE = 9, BT_LE_AD_GENERAL = 2, BT_LE_AD_NO_BREDR = 4, BT_LE_ADV_OPT_CONN = 1, BT_ID_DEFAULT = 0 };
 struct bt_le_adv_param { int opt, lo, hi; };
 #define BT_LE_ADV_PARAM(o, a, b, p) (&(struct bt_le_adv_param){o, a, b})
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *ad, size_t n, const struct bt_data *sd, size_t m);

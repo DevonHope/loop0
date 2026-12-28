@@ -17,8 +17,15 @@ static int on_air;
 int bt_enable(void (*cb)(int)) { on_ready = cb; return 0; }
 int settings_load(void) { have_address = true; return 0; }
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *a, size_t x, const struct bt_data *s, size_t y) {
-    (void)a, (void)x, (void)s, (void)y;
+    (void)s, (void)y;
     CHECK(p->opt == BT_LE_ADV_OPT_CONN, "a phone can connect");
+    CHECK(x == 3, "flags, LOOP0 service, and HRS 0x180D");
+    size_t len = 0; bool has_hrs = false;
+    for (size_t i = 0; i < x; i++) {
+        len += a[i].len + 2u;
+        if (a[i].type == BT_DATA_UUID16_SOME && a[i].len == 2 && a[i].data[0] == 0x0d && a[i].data[1] == 0x18) has_hrs = true;
+    }
+    CHECK(len <= 31 && has_hrs, "advertising packet fits 31 bytes and includes 0x180D");
     if (!have_address) return -EAGAIN;
     if (adv_fail) return adv_fail--, -ENOMEM;
     return advertising = true, 0;
