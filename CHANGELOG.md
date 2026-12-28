@@ -1,5 +1,11 @@
 # What changed
 
+## Next
+
+| Before | Now | From |
+|---|---|---|
+| With 0.13.0 a real band would never finish starting. Setting up the motion chip takes 4.9 s, before the main program runs, and the watchdog restarts the band after 4 | The main program runs at once, and the motion chip is set up beside it. Motion, steps and taps begin about 6 s after the start. The files to flash do not have it yet. Tested on a computer, not on a real band | aL0NEW0LF (#18) |
+
 ## Firmware 0.13.0, app and kits, 29 December 2026
 
 New features from the community, and the repairs from a full audit of the firmware: core, sensors, storage, threads, radio and charger, each read line by line and attacked with faults.

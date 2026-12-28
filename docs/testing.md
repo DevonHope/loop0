@@ -6,10 +6,11 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 ## The whole band, from pairing to an update
 
 `firmware/tests/whole_band.c` runs every file of the band's firmware, unchanged, on made-up chips, a made-up radio and a made-up wearer.
-`journey.py` lives through 28 stories with it. The phone app has more of its own, on the same band.
+`journey.py` lives through 30 stories with it. The phone app has more of its own, on the same band.
 
 | Story | What came out |
 |---|---|
+| Power on | A phone finds the band within 2 s. Motion and taps follow 6 s after the start: the motion chip's own long start runs beside the rest, with its real waits |
 | Pairing | One phone, encrypted. Four double taps on the charger free the band for another phone |
 | Pulse | 45 to 170 bpm, the worst single reading off by 2.4 |
 | Heart-rate variability | True 28, 57 and 113 ms, read 28, 55 and 114. A calm heart with 14 ms: 14 to 15, whether the light chip's clock is slow, right or fast |
@@ -25,7 +26,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 | Weak radio link | Everything arrives in the end, also after the link is lost |
 | Firmware hangs | Lights off after 1 second, restart after 4. Pairing and stored minutes stay |
 | The program pauses | After up to 3.5 s the pulse is back within 25 s. An ECG keeps its time, with a hole of the right length |
-| A chip fails | The light chip resets itself: a pulse again within 40 s. The minute log dies: one restart, then the pulse goes on without it |
+| A chip fails | The light chip resets itself: a pulse again within 40 s. The minute log dies: one restart, then the pulse goes on without it. The motion chip is dead at the start: the phone is told, and the pulse works |
 | A light that will not go out | Red, infrared and the ECG part end, also when the command is lost once |
 | Erasing while worn | The pulse stays between 61 and 64 for a true 62 |
 | A stranger connects | Sent off after 30 seconds, or 2 minutes on a new band, without having seen a pulse |

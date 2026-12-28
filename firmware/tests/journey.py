@@ -386,6 +386,30 @@ async def light_that_stays_on(w):
     await healthy(w)
     return 'red, infrared and the ECG end, also when the command is lost once'
 
+async def weight(b): return [(m.x ** 2 + m.y ** 2 + m.z ** 2) ** .5 for m in await take(b.motion(), 1)]
+async def shows_battery(w): await w.world('lamps'); await w.world('tap', 2); await w.world('skip', 1); return any(int(x) for x in (await w.world('lamps')).split())
+@case
+async def from_power_on(w):
+    """setting up the motion chip takes longer than the watchdog allows, so the rest must run meanwhile"""
+    await w.world('skip', 2); s = await w.status(); assert s['advertising'] and not w.restarts, 'found by a phone after 2 s'
+    async with loop0.Band(w.phone()) as b:
+        assert not (await b.info()).flags & P.Flag.SENSOR_FAULT; await w.world('skip', 3); i = await b.info(); assert i.uptime_s < 6 and not i.flags & P.Flag.SENSOR_FAULT, 'being set up is no fault'
+        await w.world('skip', 4); g = await weight(b); assert all(.9 < x < 1.1 for x in g), g
+    assert await shows_battery(w), 'and it feels taps'
+    await healthy(w, restarts=0)
+    return 'a phone finds it within 2 s, motion and taps follow 6 s after the start, no restart'
+
+@case
+async def motion_chip_dead(w):
+    await w.world('wear', 1); await w.world('skip', 5); await w.world('motion', 0); await w.world('hang', 100); await next_start(w, 'processor watchdog', 7)
+    await w.world('skip', 40)
+    async with loop0.Band(w.phone()) as b: i = await b.info(); assert i.flags & P.Flag.SENSOR_FAULT and i.flags & P.Flag.WORN, i
+    assert not await shows_battery(w); await w.world('motion', 1); await w.world('hang', 100); await next_start(w, 'processor watchdog', 7)
+    await w.world('skip', 40)
+    async with loop0.Band(w.phone()) as b: i = await b.info(); assert not i.flags & P.Flag.SENSOR_FAULT, i
+    assert await shows_battery(w); await healthy(w, restarts=2)
+    return 'the phone is told, the pulse works without it, and all is well at the next start with a good chip'
+
 @case
 async def light_chip_restarts(w):
     await w.world('wear', 1); await w.world('skip', 60)

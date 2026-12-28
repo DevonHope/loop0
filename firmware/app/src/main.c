@@ -60,6 +60,7 @@ static lp0_safety_t safety;
 static lp0_worn_t worn;
 #define LP0_IMU_GONE_MS 2000   /* no answer from the motion sensor for this long is a fault, */
 #define LP0_IMU_STUCK_MS 30000 /* and so is the same answer for this long, or no weight */
+#define LP0_IMU_START_MS 10000 /* but setting it up takes 6 s: until then no answer is no fault */
 static bool afe_ok;
 static lp0_dev_t band;
 static lp0_raw_t *raw; /* NULL = no raw log */
@@ -440,7 +441,7 @@ int main(void) {
         bar_tick(now, v.battery_pct);
         static float g[3]; /* the last known one, if the sensor misses a turn */
         static uint32_t imu_at, imu_new;
-        static bool still_there = true;
+        static bool still_there; /* not yet */
         if (imu_take(g)) {
             /* a chip that hangs repeats itself to the last digit; one that started again by itself is switched off and says 0 */
             static float last[3];
@@ -473,11 +474,12 @@ int main(void) {
                 lp0_event(&band, LP0_EVT_MOTION, b, sizeof b);
             }
         }
-        if (still_there && now - imu_at > LP0_IMU_GONE_MS) { /* never answered, or stopped: nobody is asleep on old figures */
+        if (still_there && now - imu_at > LP0_IMU_GONE_MS) { /* stopped: nobody is asleep on old figures */
             still_there = false;
             lp0_sleep_reset(&rest);
             LOG_ERR("motion sensor stopped");
         }
+        bool imu_bad = !still_there && k_uptime_get() > LP0_IMU_START_MS;
         light_set(lp0_worn_tick(&worn, now, g, safety.led_on && !safety.charging && ppg.conf > 0.45f,
                                 safety.charging || safety.ecg_phase || band.spo2_on || (band.stream & ~LP0_STREAM_MOTION)), now);
         if (safety.charging) {
@@ -598,7 +600,7 @@ int main(void) {
             v.confidence = (uint8_t)(ppg.conf * 100);
             v.flags = (safety.charging ? LP0_FLAG_CHARGING : 0) | (v.hr_x10 ? LP0_FLAG_WORN : 0) |
                       (moving ? LP0_FLAG_MOVING : 0) | (afe_simulated() ? LP0_FLAG_SIMULATED : 0) |
-                      (safety.fault || !afe_ok || !still_there ? LP0_FLAG_SENSOR_FAULT : 0) | (stuck ? LP0_FLAG_NOT_CHARGING : 0) |
+                      (safety.fault || !afe_ok || imu_bad ? LP0_FLAG_SENSOR_FAULT : 0) | (stuck ? LP0_FLAG_NOT_CHARGING : 0) |
                       (rest.asleep && !safety.charging ? LP0_FLAG_ASLEEP : 0);
             band.info.flags = v.flags;
             band.info.battery_pct = v.battery_pct;
