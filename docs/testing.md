@@ -6,7 +6,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 ## The whole band, from pairing to an update
 
 `firmware/tests/whole_band.c` runs every file of the band's firmware, unchanged, on made-up chips, a made-up radio and a made-up wearer.
-`journey.py` lives through 13 stories with it. The phone app has five more of its own, on the same band.
+`journey.py` lives through 13 stories with it. The phone app has six more of its own, on the same band.
 
 | Story | What came out |
 |---|---|
@@ -25,6 +25,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 | Firmware hangs | Lights off after 1 second, restart after 4. Pairing and stored minutes stay |
 | Charging | 10 mA while the pack looks for metal, then 50 mA |
 | Update over Bluetooth, from the app | Goes on after a lost link, is tried, kept, and thrown out by itself if it hangs |
+| Restart from the app | Pairing and stored minutes stay, the app sets the alarm again and it rings on time. Refused under 30 % battery off the charger |
 
 ## The parts
 

@@ -177,17 +177,22 @@ class _BandScreenState extends State<BandScreen> {
           child: ListRow(text: 'Your data', trailing: ListRow.arrow, onTap: () => open(context, const DataScreen())),
         ),
         Side(
-          child: ListRow(
-            text: 'Update',
-            trailing: Row(
-              children: [
-                if (updateWords(m.update) case final s?) ...[Text(s, style: Type.body(15, 20, color: Tone.soft)), const SizedBox(width: 10)],
-                ListRow.arrow,
-              ],
-            ),
-            onTap: () => open(context, const UpdateScreen()),
-          ),
+          child: ListRow(text: 'Update', trailing: _wordAndArrow(updateWords(m.update)), onTap: () => open(context, const UpdateScreen())),
         ),
+        if (m.update.canRestart) ...[
+          Side(
+            child: ListRow(
+              text: 'Restart the band',
+              trailing: _wordAndArrow(switch (m.update.restartStep) {
+                RestartStep.going => 'Restarting',
+                RestartStep.done => 'Done',
+                _ => null,
+              }),
+              onTap: m.update.restartStep == RestartStep.going ? null : () => restartBand(context, m.update),
+            ),
+          ),
+          if (m.update.restartStep == RestartStep.problem) Side(top: 10, bottom: 10, child: Notice(m.update.restartText)),
+        ],
         Side(
           child: ListRow(text: 'Use the band with a new phone', trailing: ListRow.arrow, onTap: () => forgetHelp(context)),
         ),
@@ -213,6 +218,13 @@ class _BandScreenState extends State<BandScreen> {
   }
 }
 
+Widget _wordAndArrow(String? word) => Row(
+  children: [
+    if (word != null) ...[Text(word, style: Type.body(15, 20, color: Tone.soft)), const SizedBox(width: 10)],
+    ListRow.arrow,
+  ],
+);
+
 /// One word next to the Update row, or nothing.
 String? updateWords(UpdateModel u) => u.running
     ? 'Running'
@@ -223,16 +235,34 @@ String? updateWords(UpdateModel u) => u.running
         _ => null,
       };
 
+/// Asks first, or says why it can't be now.
+Future<void> restartBand(BuildContext context, UpdateModel u) async {
+  final why = u.running ? 'An update is running. The band restarts by itself at its end.' : u.blocked;
+  if (why != null) return _tell(context, "The band can't restart now", why);
+  final yes = await confirm(
+    context,
+    title: 'Restart the band?',
+    text:
+        'Its minutes and its pairing stay. Keep the app open until the band is back: it forgets the wake-up buzz, and the app sets it again.\n\n'
+        'Before the next ECG, charge the band for a minute off your wrist, without touching its metal.',
+    yes: 'Restart',
+    no: 'Not now',
+  );
+  if (yes) await u.restart();
+}
+
 /// How the band lets go of its phone. It keeps one phone only.
-Future<void> forgetHelp(BuildContext context) => sheet<void>(
+Future<void> forgetHelp(BuildContext context) => _tell(context, 'Make the band forget its phone', forgetText);
+
+Future<void> _tell(BuildContext context, String title, String text) => sheet<void>(
   context,
   (c) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: [
-      Text('Make the band forget its phone', style: Type.title),
+      Text(title, style: Type.title),
       const SizedBox(height: 8),
-      Text(forgetText, style: Type.body(16, 23, color: Tone.soft)),
+      Text(text, style: Type.body(16, 23, color: Tone.soft)),
       const SizedBox(height: 24),
       BigButton('OK', onTap: () => Navigator.of(c).pop()),
     ],

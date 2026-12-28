@@ -17,7 +17,7 @@ class FoundBand {
 abstract interface class BandLink implements Transport {
   Future<void> link();
 
-  /// The way to its update service, or null when there is no radio in between.
+  /// The way to its update service, or null for a band without one. Known once the link is open.
   UpdateLink? get update;
 }
 
