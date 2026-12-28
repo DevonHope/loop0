@@ -136,6 +136,10 @@ export class Band extends EventTarget {
   async alarms() { return this.#alarms(await this.request(Cmd.ALARMS)); }
   #alarms(r) { const { next, rings, count } = unpack('ALARMS_INFO', r); return { next, rings: rings === 1, list: Array.from({ length: count }, (_, i) => unpack('ALARM_ENTRY', r.subarray(6 + 4 * i))) }; }
   showBattery() { return this.request(Cmd.SHOW_BATTERY); }
+  /** The band answers, then starts again half a second later, and the link ends. Connect again, and set the time and the alarm: it forgets both.
+   * Minutes, raw signals and pairing stay. An update that waits goes in, and one still on trial goes out again.
+   * Fails with BUSY during a reading, and for a band with the update service also under 30 % battery off the charger. UNKNOWN from firmware 0.12.2 or older. */
+  restart() { return this.request(Cmd.RESTART); }
   stream(bits) { return this.request(Cmd.STREAM, Uint8Array.of(bits)); }
   /** Start with nothing on the metal frame, then rest a finger on it within 10 s. Watch 'ecg' and 'ecg_state'.
    * The Int16Array of an 'ecg' event has `missing`: samples lost on the way just before it. Never join the two sides, leave a gap of that length. ecgMissing is the total.

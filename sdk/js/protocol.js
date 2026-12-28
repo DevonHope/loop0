@@ -1,7 +1,7 @@
 // Generated from protocol/protocol.json. Do not edit.
 export const VERSION=7, MAX_PAYLOAD=236, REPLY=128;
 export const UUID={"service": "4c500001-6c6f-6f70-3063-6f6d6d6f6e31", "command": "4c500002-6c6f-6f70-3063-6f6d6d6f6e31", "event": "4c500003-6c6f-6f70-3063-6f6d6d6f6e31"};
-export const Cmd={"GET_INFO": 1, "SET_TIME": 2, "STREAM": 3, "ECG_START": 4, "ECG_STOP": 5, "HAPTIC": 6, "LIGHT": 7, "LOG_INFO": 8, "LOG_READ": 9, "LOG_ERASE": 10, "SHOW_BATTERY": 11, "RAW_INFO": 12, "RAW_READ": 13, "RAW_ERASE": 14, "ALARM": 15, "SPO2_START": 16, "SPO2_STOP": 17, "ALARMS": 18};
+export const Cmd={"GET_INFO": 1, "SET_TIME": 2, "STREAM": 3, "ECG_START": 4, "ECG_STOP": 5, "HAPTIC": 6, "LIGHT": 7, "LOG_INFO": 8, "LOG_READ": 9, "LOG_ERASE": 10, "SHOW_BATTERY": 11, "RAW_INFO": 12, "RAW_READ": 13, "RAW_ERASE": 14, "ALARM": 15, "SPO2_START": 16, "SPO2_STOP": 17, "ALARMS": 18, "RESTART": 19};
 export const Evt={"VITALS": 32, "PPG": 33, "MOTION": 34, "ECG": 35, "LOG_RECORD": 36, "LOG_END": 37, "ECG_STATE": 38, "RAW_PART": 39, "RAW_END": 40, "ALARM_STATE": 41, "HRV": 42, "SPO2": 43};
 export const Status={"OK": 0, "BAD_FRAME": 1, "UNKNOWN": 2, "BAD_ARGUMENT": 3, "REFUSED_CHARGING": 4, "NO_SENSOR": 5, "BUSY": 6, "FRAME_ON_SKIN": 7};
 export const EcgState={"RECORDING": 1, "FINISHED": 2, "FINGER_LIFTED": 3, "NO_FINGER": 4, "CHARGER": 5};

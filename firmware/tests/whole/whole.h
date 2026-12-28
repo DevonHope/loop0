@@ -198,7 +198,6 @@ int flash_area_open(uint8_t id, const struct flash_area **a);
 int flash_area_erase(const struct flash_area *a, long off, size_t n);
 void flash_area_close(const struct flash_area *a);
 #define SYS_REBOOT_COLD 1
-void sys_reboot(int type);
 struct bt_conn_cb { void (*connected)(struct bt_conn *, uint8_t); void (*disconnected)(struct bt_conn *, uint8_t); void (*recycled)(void); };
 extern struct bt_conn_cb *conn_cb;
 #define BT_CONN_CB_DEFINE(n) \
@@ -217,6 +216,8 @@ void mgmt_callback_register(struct mgmt_callback *c);
 bool boot_is_img_confirmed(void);
 int boot_write_img_confirmed(void);
 extern struct regs { uint32_t SCRATCH0, SCRATCH1; } *MCUCTRL; /* no reset clears them */
+#define SYS_REBOOT_WARM 0
+_Noreturn void sys_reboot(int type);
 /* Ambiq's library: the memory that is switched off */
 #define SRAM_BASEADDR 0x10000000u
 #define TCM_MAX_SIZE 0x60000u

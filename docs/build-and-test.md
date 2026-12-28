@@ -27,7 +27,7 @@ Zephyr 4.5.1 with SDK 1.0.1. From a Zephyr workspace:
 west build -b loop0 <this repo>/firmware/app -- -DBOARD_ROOT=<this repo>/firmware
 ```
 
-It compiles: 168 KB of flash, 136 KB of RAM. It has never run on a board. Useful options, after the `--`:
+It compiles: 174 KB of flash, 137 KB of RAM. It has never run on a board. Useful options, after the `--`:
 
 | | |
 |---|---|

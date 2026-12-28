@@ -27,5 +27,6 @@ Which sleep counts for which night: [signals.md](../docs/signals.md#nights-naps-
 
 Tests run against the firmware core on a PC, not over real Bluetooth yet: build `firmware/tests` first, then `python3 test_sdk.py` and `node test.js`, `dart test`.
 Alarms: `set_alarms()` and `alarms()` (`setAlarms`, `alarms`) for up to 8 that the band repeats by itself, `set_alarm()` for one moment ([how they differ](../protocol/README.md#alarms)).
+`restart()` starts the band again ([when it says no](../protocol/README.md#restart)).
 `rhythm.py` (Python only) sorts ECG recordings by rhythm. **For research only, not a diagnosis:** it misses 18 of 100 AFib recordings and gives false alarms ([numbers](../docs/sleep-and-rhythm.md)).
 `ambiq_sleep.py` can run Ambiq's sleep model. The model is not included, and its training data is non-commercial.

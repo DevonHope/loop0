@@ -98,6 +98,14 @@ void main() {
     expect(b.damaged, 0);
   });
 
+  test('a restart is answered first, then the link ends', () async {
+    final b = await band(), gone = b.events.firstWhere((e) => e is Disconnected);
+    await b.restart();
+    expect(b.isOpen, isTrue);
+    await gone.timeout(const Duration(seconds: 8));
+    await expectLater(b.info(), refused('DISCONNECTED'));
+  });
+
   test('live pulse', () async {
     final b = await band(), v = <Vitals>[], light = <PpgSample>[];
     HrvEvent? h;

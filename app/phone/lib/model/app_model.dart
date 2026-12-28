@@ -249,7 +249,6 @@ class AppModel extends ChangeNotifier {
       _events = b.events.listen(_onEvent);
       _band = b;
       connected = l;
-      update.canRestart = l.update != null;
       problem = null;
       _took(i);
       _set(LinkState.connected);
@@ -462,6 +461,9 @@ class AppModel extends ChangeNotifier {
       if (_band == b) _took(i);
     });
   }
+
+  /// Asks the band to start again. It answers first; half a second later the link breaks.
+  Future<void> restartBand() async => await (_band ?? (throw const BandError('DISCONNECTED'))).restart();
 
   // ---- first connection
 

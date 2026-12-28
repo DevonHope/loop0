@@ -35,6 +35,8 @@ int32_t k_sleep(k_timeout_t t);
 int32_t k_msleep(int32_t ms);
 int64_t k_uptime_get(void);
 uint32_t k_uptime_get_32(void);
+#define SYS_REBOOT_WARM 0
+_Noreturn void sys_reboot(int type);
 int flash_read(const struct device *d, long a, void *b, size_t n);
 int flash_write(const struct device *d, long a, const void *b, size_t n);
 int flash_erase(const struct device *d, long a, size_t n);

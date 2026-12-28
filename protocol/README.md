@@ -39,6 +39,11 @@ There are two kinds, side by side:
 - **A reset clears** the clock and both kinds. Send the time, then the list, at every connection
 - **Older firmware** answers `UNKNOWN` to `ALARMS`. Send it the next alarm with `ALARM`
 
+## Restart
+
+`RESTART`, from firmware 0.13. The band answers, saves its raw signals, and starts again half a second later. It says `BUSY` during an ECG or a blood oxygen reading, and, if it has the update service,
+also under 30 % battery off the charger. Afterwards it needs `SET_TIME` and the alarms again.
+
 ## What a link needs
 
 **Pairing.** The band answers and sends only over an encrypted link: a phone that is not paired gets no pulse, no answer and no event. It has to pair within 30 seconds

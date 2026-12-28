@@ -204,6 +204,7 @@ static void restart(const char *why) {
     execv(args[0], args);
     die("start again: %s", strerror(errno));
 }
+_Noreturn void sys_reboot(int type) { MUST(type == SYS_REBOOT_COLD || held == 1, "a restart in the middle of something"); restart(type == SYS_REBOOT_WARM ? "the RESTART command" : "by itself"); abort(); }
 /* ---------- the phone's side of the wire */
 static void put(const void *b, size_t n) {
     for (const uint8_t *p = b; n;) {
@@ -254,7 +255,6 @@ int bt_enable(void (*cb)(int)) { if (radio_fails() == 4) k_msleep(94000); if (ra
 int flash_area_open(uint8_t id, const struct flash_area **a) { static const struct flash_area it = {0x4000}; MUST(id == 3, "wrong partition"); return *a = &it, 0; }
 int flash_area_erase(const struct flash_area *a, long off, size_t n) { MUST(off == 0 && n == a->fa_size, "not all of it"); return keep->spoiled = false, keep->bond = -1, 0; }
 void flash_area_close(const struct flash_area *a) { (void)a; }
-void sys_reboot(int type) { (void)type; restart("by itself"); }
 int settings_load(void) { return have_address = true, 0; }
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *a, size_t n, const struct bt_data *s, size_t m) {
     MUST(p->opt == BT_LE_ADV_OPT_CONN && n == 3 && m == 1, "advertising");

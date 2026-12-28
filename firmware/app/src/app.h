@@ -23,6 +23,7 @@ bool imu_double_tap(void); /* true once per double tap on the band */
 void update_init(lp0_dev_t *dev); /* does nothing in a build without the boot loader */
 void update_tick(uint32_t now_ms, bool phone); /* keeps a new firmware once it works with the phone */
 bool update_trial(void); /* this firmware is new and not kept yet: the next start brings the old one back */
+bool update_may_restart(void); /* false while a restart could swap firmware without the power for it */
 /* charger and LED supply */
 void dog_feed(void);   /* the watchdog, start.c */
 bool nor_start(void); /* the minute log's flash. False = it does not answer now */

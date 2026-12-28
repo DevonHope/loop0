@@ -54,7 +54,7 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 - **Light path.** Simulated only. Seven real tests are listed in [light-path.md](light-path.md). A loose band shows too much oxygen and cannot tell.
 - Try the phone app with a real band. So far it has only talked to the firmware running on a computer, not over Bluetooth.
 - Run it on the chip. It compiles for the Apollo4 and the CH32V003, and has never run on either.
-- **Restart from the phone** works only on a band with the update service, so not with `band.hex`. That would need a command of its own in the protocol. It has only run on a computer.
+- **Restart from the phone** has only run on a computer.
 - **A full memory at the start.** A minute log full of rubbish makes every start take 11 s or more. A new chip is blank and takes about 0.3 s. Measure the start on a board.
 - **From the audit of 0.13, not done yet:**
   - Only the main loop is watched. If the radio's or the motion sensor's thread hangs alone, nobody restarts the band. A radio that no phone can find does restart it.

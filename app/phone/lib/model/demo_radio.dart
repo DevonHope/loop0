@@ -40,6 +40,9 @@ class DemoRadio implements BandRadio {
   bool charging, onSkin, finger;
   int battery;
 
+  /// when it was last restarted from the app
+  DateTime? _restarted;
+
   /// where the made-up band is worn: on the right wrist a real one sends the ECG upside down
   bool Function() rightWrist = () => false;
 
@@ -102,6 +105,7 @@ class _DemoLink implements BandLink {
   UpdateLink? get update => radio.update;
   final DemoRadio radio;
   void Function(Uint8List)? _out;
+  void Function()? _gone;
   Timer? _tick;
   int _stream = 0, _ms = 0, _seq = 0, _zone = 0;
   Uint8List _alarms = Uint8List(1);
@@ -117,12 +121,14 @@ class _DemoLink implements BandLink {
   @override
   Future<void> open(void Function(Uint8List) onFrame, void Function() onClose) async {
     _out = onFrame;
+    _gone = onClose;
   }
 
   @override
   Future<void> close() async {
     _tick?.cancel();
     _out = null;
+    _gone = null;
   }
 
   void _event(int kind, Uint8List payload) => _out?.call(Frame(kind, _seq = (_seq + 1) & 255, payload).encode());
@@ -144,7 +150,10 @@ class _DemoLink implements BandLink {
             fwMinor: 0,
             flags: _flags,
             batteryPct: radio.battery,
-            uptimeS: 60,
+            uptimeS: switch (radio._restarted) {
+              final t? => radio.clock().difference(t).inSeconds,
+              null => 86400,
+            },
             logCount: count,
             time: radio.clock().millisecondsSinceEpoch ~/ 1000,
           ).pack(),
@@ -191,6 +200,14 @@ class _DemoLink implements BandLink {
       case Cmd.alarms:
         if (f.payload.isNotEmpty) _alarms = f.payload;
         reply(Status.ok, alarmsReply(_alarms, radio.clock(), _zone));
+      case Cmd.restart:
+        reply(Status.ok);
+        Timer(const Duration(milliseconds: 500), () {
+          final gone = _gone;
+          radio._restarted = radio.clock();
+          unawaited(close());
+          gone?.call();
+        });
       case Cmd.rawInfo || Cmd.rawRead || Cmd.rawErase || Cmd.logErase:
         reply(Status.noSensor);
       default:

@@ -151,20 +151,18 @@ class _BandScreenState extends State<BandScreen> {
         Side(
           child: ListRow(text: 'Update', trailing: _wordAndArrow(updateWords(m.update)), onTap: () => open(context, const UpdateScreen())),
         ),
-        if (m.update.canRestart) ...[
-          Side(
-            child: ListRow(
-              text: 'Restart the band',
-              trailing: _wordAndArrow(switch (m.update.restartStep) {
-                RestartStep.going => 'Restarting',
-                RestartStep.done => 'Done',
-                _ => null,
-              }),
-              onTap: m.update.restartStep == RestartStep.going ? null : () => restartBand(context, m.update),
-            ),
+        Side(
+          child: ListRow(
+            text: 'Restart the band',
+            trailing: _wordAndArrow(switch (m.update.restartStep) {
+              RestartStep.going => 'Restarting',
+              RestartStep.done => 'Done',
+              _ => null,
+            }),
+            onTap: m.update.restartStep == RestartStep.going ? null : () => restartBand(context, m.update),
           ),
-          if (m.update.restartStep == RestartStep.problem) Side(top: 10, bottom: 10, child: Notice(m.update.restartText)),
-        ],
+        ),
+        if (m.update.restartStep == RestartStep.problem) Side(top: 10, bottom: 10, child: Notice(m.update.restartText)),
         Side(
           child: ListRow(text: 'Use the band with a new phone', trailing: ListRow.arrow, onTap: () => forgetHelp(context)),
         ),
@@ -209,7 +207,7 @@ String? updateWords(UpdateModel u) => u.running
 
 /// Asks first, or says why it can't be now.
 Future<void> restartBand(BuildContext context, UpdateModel u) async {
-  final why = u.running ? 'An update is running. The band restarts by itself at its end.' : u.blocked;
+  final why = u.running ? 'An update is running. The band restarts by itself at its end.' : u.restartBlocked;
   if (why != null) return _tell(context, "The band can't restart now", why);
   final yes = await confirm(
     context,

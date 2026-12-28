@@ -48,6 +48,8 @@ static bool temp_dead;
 static int flash_changes;
 static bool flash_dead;
 static uint8_t replies[256];
+static int64_t restart_asked = -1; /* when */
+static bool may_restart = true;
 static void (*script)(void); /* called every 40 ms, before the band's turn */
 static jmp_buf out;
 /* time */
@@ -191,6 +193,13 @@ bool ble_forget(void) { return ++forgot; }
 void ble_tick(void) {}
 void update_init(lp0_dev_t *d) { (void)d; }
 void update_tick(uint32_t now, bool phone) { (void)now, (void)phone; }
+bool update_may_restart(void) { return may_restart; }
+_Noreturn void sys_reboot(int type) {
+    CHECK(type == SYS_REBOOT_WARM && restart_asked >= 0, "a restart nobody asked for");
+    CHECK(ms - restart_asked >= LP0_RESTART_MS && ms - restart_asked <= LP0_RESTART_MS + 80, "%d ms after the answer", (int)(ms - restart_asked));
+    CHECK(!supply && !chip_on, "the light goes out first");
+    longjmp(out, 1);
+}
 void ble_standard(uint16_t b, uint8_t p) { (void)b, (void)p; }
 void ble_send(lp0_dev_t *d, const uint8_t *f, size_t n) {
     (void)d, (void)n;
@@ -440,7 +449,7 @@ static void own_motor(void) { /* an alarm on the pack: its buzz must not unpair 
     if (t / 40 == 145000 / 40) {
         CHECK(!forgot, "forgot the phone after its own buzz, %d ms late", motor_tap);
         int whole = 60000 / (motor_tap + LP0_ALARM_HOLD_MS + LP0_ALARM_BUZZ_MS + 80); /* each such tap holds the next buzz off a little */
-        CHECK(played >= whole, "the alarm stopped itself after %d buzzes of %d, %d ms late", played, whole, motor_tap);
+        CHECK(played >= whole, "the alarm stopped itself after %d buzzes of %d, %d ms late", (int)played, (int)whole, (int)motor_tap);
         if (++step == 3)
             END;
     }
@@ -456,7 +465,7 @@ static void stop_not_forget(void) { /* double taps that stop an alarm do not cou
         if (AT(53 + 2 * i))
             tapped = true;
     if (AT(60)) {
-        CHECK(played == 1 && !forgot, "%d buzzes, forgot %d", played, forgot);
+        CHECK(played == 1 && !forgot, "%d buzzes, forgot %d", (int)played, (int)forgot);
         END;
     }
 }
@@ -652,6 +661,29 @@ static void missing(void) { /* the sensor was never there */
         END;
     }
 }
+static void restart_asked_for(void) {
+    if (AT(10))
+        skin = true;
+    if (AT(60)) {
+        phone(LP0_CMD_SPO2_START, NULL, 0);
+        phone(LP0_CMD_RESTART, NULL, 0);
+        CHECK(replies[LP0_CMD_RESTART] == LP0_ST_BUSY, "not during a reading: %d", replies[LP0_CMD_RESTART]);
+        phone(LP0_CMD_SPO2_STOP, NULL, 0);
+        may_restart = false;
+        phone(LP0_CMD_RESTART, NULL, 0);
+        CHECK(replies[LP0_CMD_RESTART] == LP0_ST_BUSY, "not while a waiting update has too little power");
+        may_restart = true;
+    }
+    if (AT(100)) {
+        CHECK(chip_on && supply, "worn, and running on after two refusals");
+        phone(LP0_CMD_RESTART, NULL, 0);
+        CHECK(replies[LP0_CMD_RESTART] == LP0_ST_OK, "restart refused: %d", replies[LP0_CMD_RESTART]);
+        restart_asked = ms;
+    }
+    if (AT(100.4))
+        phone(LP0_CMD_RESTART, NULL, 0); /* a second one does not put it off */
+    CHECK(ms < 102000, "no restart came");
+}
 static int play(const char *t, void (*s)(void)) {
     fflush(stdout);
     pid_t p = fork();
@@ -687,7 +719,7 @@ int main(void) {
               play("motion stream", motion_stream) + play("forget the phone", forget) + play("clock after 49.7 days", clock_wrap) +
               play("own motor", own_motor) + play("stop, not forget", stop_not_forget) + play("motion sensor stops", motion_dead) +
               play("old variability", old_variability) + play("motion sensor stuck", motion_stuck) +
-              play("light sensor comes back", comes_back) + play("gauge and temperature", small_parts) + play("flash that does not answer", deaf) + play("list of alarms", alarm_list);
-    printf("main loop: %d of 22 cases failed\n", bad);
+              play("light sensor comes back", comes_back) + play("gauge and temperature", small_parts) + play("flash that does not answer", deaf) + play("list of alarms", alarm_list) + play("restart", restart_asked_for);
+    printf("main loop: %d of 23 cases failed\n", bad);
     return bad != 0;
 }

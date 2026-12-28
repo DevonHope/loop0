@@ -27,6 +27,7 @@ abstract final class Cmd {
   static const int spo2Start = 16;
   static const int spo2Stop = 17;
   static const int alarms = 18;
+  static const int restart = 19;
 }
 
 abstract final class Evt {

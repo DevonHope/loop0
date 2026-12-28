@@ -250,8 +250,9 @@ void main() {
     expect((await w.status())['restarts'], 0);
   });
 
-  test('a restart without an update: nothing lost, and the alarm still rings', () async {
+  Future<void> restart({required bool service}) async {
     final (w, m) = await begin();
+    w.service = service;
     await w.world('wear 1');
     await w.skip(const Duration(minutes: 10));
     await pair(w, m);
@@ -261,7 +262,7 @@ void main() {
     await m.update.restart().timeout(const Duration(seconds: 60));
     expect(m.update.restartStep, RestartStep.done, reason: m.update.restartText);
     var s = await healthy(w);
-    expect((w.restarts.length, s['minor'], s['bond']), (1, 12, 1));
+    expect((w.restarts.single, s['minor'], s['bond']), (service ? 'asked for by the phone' : 'the RESTART command', 12, 1));
     await until(() => m.alarmOnBand && m.syncing == null, 'the alarm on the band');
     while (w.now().isBefore(DateTime(2026, 12, 26, 22, 55))) {
       await w.skip(const Duration(seconds: 15));
@@ -281,12 +282,19 @@ void main() {
     // the band says no by itself too, whatever an app thinks
     await w.world('battery 20');
     await w.skip(const Duration(seconds: 30));
-    final u = BandUpdater(m.connected!.update!);
-    await u.open();
-    await expectLater(u.restart(), throwsA(isA<UpdateError>().having((e) => e.code, 'code', 'BUSY')));
+    if (service) {
+      final u = BandUpdater(m.connected!.update!);
+      await u.open();
+      await expectLater(u.restart(), throwsA(isA<UpdateError>().having((e) => e.code, 'code', 'BUSY')));
+    } else {
+      await expectLater(m.restartBand(), throwsA(isA<BandError>().having((e) => e.code, 'code', 'BUSY')));
+    }
     s = await w.status();
     expect(s['restarts'], 1);
-  }, timeout: const Timeout(Duration(minutes: 2)));
+  }
+
+  test('a restart without an update: nothing lost, and the alarm still rings', () => restart(service: true), timeout: const Timeout(Duration(minutes: 2)));
+  test('the same with the command, for a band without the update service', () => restart(service: false), timeout: const Timeout(Duration(minutes: 2)));
 
   test('a lost phone: another one gets in only after four double taps on the charger', () async {
     final (w, m) = await begin();

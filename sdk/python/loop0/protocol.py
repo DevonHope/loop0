@@ -25,6 +25,7 @@ class Cmd:
     SPO2_START=16
     SPO2_STOP=17
     ALARMS=18
+    RESTART=19
 
 class Evt:
     VITALS=32

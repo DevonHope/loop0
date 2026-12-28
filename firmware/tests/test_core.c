@@ -22,6 +22,11 @@ static void s_send(lp0_dev_t *d, const uint8_t *f, size_t n) {
     memcpy(rx, f, n);
     rxn = n;
 }
+static int restarts;
+static int s_r(lp0_dev_t *d) { /* yes, then no */
+    (void)d;
+    return restarts++;
+}
 static int s_h(lp0_dev_t *d, uint8_t e) {
     (void)d;
     hapt = e;
@@ -563,7 +568,7 @@ static void alarms_test(void) {
             for (size_t k = 0; k < sizeof b; k++)
                 b[k] = (uint8_t)dice(256);
             b[0] = (uint8_t)dice(10);
-            cmd(&d, LP0_CMD_ALARMS, b, (uint8_t)(dice(4) ? 1 + 4 * b[0] : dice(60)));
+            cmd(&d, LP0_CMD_ALARMS, b, (uint8_t)(dice(4) ? 1u + 4u * b[0] : (uint32_t)dice(60)));
             CHECK(d.alarms_n <= LP0_ALARMS, "count");
         }
     }
@@ -1122,6 +1127,20 @@ int main(void) {
         CHECK(!cmd(&d, LP0_CMD_SPO2_STOP, 0, 0) && !d.spo2_on && !ox_lit, "stop");
         CHECK(!cmd(&d, LP0_CMD_SPO2_STOP, 0, 0), "stop twice");
         s.charging = was, s.fault = had, s.ecg_phase = ph;
+    }
+    { /* a restart: only when the band can, never during a reading */
+        uint8_t one = 1;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_UNKNOWN, "a band that cannot restart says so");
+        d.restart = s_r;
+        CHECK(cmd(&d, LP0_CMD_RESTART, &one, 1) == LP0_ST_BAD_ARGUMENT && !restarts, "takes no argument");
+        s.ecg_phase = 1;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_BUSY && !restarts, "not during an ECG");
+        s.ecg_phase = 0, d.spo2_on = true;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_BUSY && !restarts, "nor a blood oxygen reading");
+        d.spo2_on = false;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_OK && restarts == 1, "asked for once");
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_BUSY && restarts == 2, "the band may say no");
+        d.restart = NULL;
     }
     uint8_t er[4] = {1, 2, 3, 4};
     CHECK(cmd(&d, LP0_CMD_LOG_ERASE, er, 4) == LP0_ST_BAD_ARGUMENT && d.log->next, "erase needs its key");

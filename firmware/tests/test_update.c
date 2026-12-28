@@ -38,6 +38,7 @@ int main(void) {
         CHECK(ask(UP, 512), "one that has begun may end");
         lights = true;
         CHECK(ask(RESET, 0) == want && lights == !want, "restart, with the light off first");
+        CHECK(update_may_restart() == want, "the RESTART command follows the same rule");
     }
     CHECK(update_trial(), "on trial, and ble.c knows it");
     update_tick(60000, true); update_tick(179999, true); update_tick(400000, true); CHECK(!writes, "not kept before it has stored a minute, however long it runs");

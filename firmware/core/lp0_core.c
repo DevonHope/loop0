@@ -718,6 +718,14 @@ void lp0_receive(lp0_dev_t *d, const uint8_t *f, size_t n) {
             lp0_alarm_entry_pack(&d->alarms[k], o + on);
         break;
     }
+    case LP0_CMD_RESTART:
+        NEED(0) if (!d->restart) {
+            st = LP0_ST_UNKNOWN;
+            break;
+        }
+        if (d->safety->ecg_phase || d->spo2_on || d->restart(d))
+            st = LP0_ST_BUSY;
+        break;
     case LP0_CMD_LOG_INFO:
         NEED(0) if (!d->log) {
             st = LP0_ST_NO_SENSOR;

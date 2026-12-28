@@ -12,6 +12,7 @@
 #include <zephyr/drivers/sensor.h>
 #include <zephyr/logging/log.h>
 #include <zephyr/pm/device.h>
+#include <zephyr/sys/reboot.h>
 LOG_MODULE_REGISTER(loop0, LOG_LEVEL_INF);
 #define DEV(a) DEVICE_DT_GET(DT_ALIAS(a))
 static const struct device *const temp = DEV(skin_temp), *const gauge = DEV(gauge),
@@ -260,6 +261,28 @@ static bool log_open(void) {
     searching = false;
     return ok;
 }
+/* Asked for by the phone. The answer goes out first */
+static bool restart_on;
+static uint32_t restart_at;
+static int do_restart(lp0_dev_t *d) {
+    if (!update_may_restart()) {
+        return -1;
+    }
+    if (!restart_on) {
+        restart_on = true;
+        restart_at = d->now_ms + LP0_RESTART_MS;
+    }
+    return 0;
+}
+static void restart_tick(uint32_t now) { /* with the lock held, so nothing is half written to a log */
+    if (restart_on && (int32_t)(now - restart_at) >= 0) {
+        if (raw) {
+            lp0_raw_flush(raw); /* the page that is not full yet */
+        }
+        light_set(false, now); /* dark before the processor lets go of its pins */
+        sys_reboot(SYS_REBOOT_WARM);
+    }
+}
 /* On the charger, four double taps within 10 s make the band forget its phone. Somebody has to hold the band and its pack for that */
 static bool forget_tap(uint32_t now) {
     static uint32_t at[4];
@@ -312,6 +335,7 @@ int main(void) {
                        .ecg = do_ecg,
                        .spo2 = do_spo2,
                        .set_time = do_time,
+                       .restart = do_restart,
                        .room = ble_room,
                        .log = log_ok ? &logbook : NULL,
                        .raw = raw,
@@ -634,6 +658,7 @@ int main(void) {
         }
         lp0_log_pump(&band, 8); /* as many as ble_room lets through: a day of minutes in about 7 s */
         update_tick(now, ble_paired());
+        restart_tick(now);
         power_kick();
         dog_feed();
         k_mutex_unlock(&lock);
