@@ -87,7 +87,8 @@ BT_GATT_SERVICE_DEFINE(svc, BT_GATT_PRIMARY_SERVICE(&u_svc),
                                               NULL),
                        BT_GATT_CCC(ccc, BT_GATT_PERM_READ | BT_GATT_PERM_WRITE_ENCRYPT));
 static const struct bt_data ad[] = {BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERAL | BT_LE_AD_NO_BREDR),
-                                    BT_DATA_BYTES(BT_DATA_UUID128_ALL, ENC(LP0_UUID_SERVICE))};
+                                    BT_DATA_BYTES(BT_DATA_UUID128_ALL, ENC(LP0_UUID_SERVICE)),
+                                    BT_DATA_BYTES(BT_DATA_UUID16_SOME, BT_UUID_16_ENCODE(BT_UUID_HRS_VAL))};
 static const struct bt_data sd[] = {
     BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME) - 1)};
 static void adv(struct k_work *w) {
