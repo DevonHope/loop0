@@ -1,0 +1,218 @@
+(footprint "XTAL_2016_4P"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.499999 -1.16 0)
+		(layer "F.Fab")
+		(uuid "75b1c2cb-584b-4603-998b-44e66f6a5502")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "XTAL_2016_4P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "31cc7661-4499-47a0-b7fb-2b5805f3a660")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "29e1f120-b5c5-44a5-bf1b-59bff74240c0")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "34d6cef4-4267-4fac-929b-3ee213369762")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "NDK"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f3bb7ece-3f86-41b8-b929-c0b9ee7128ac")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "NX2016SA-27.12MHZ-EXS00A-CS06346"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4492ad85-fb6c-44b4-9e31-3fc3630b9344")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8d3f23c1-428c-4e5c-8cd4-d533d6514d1d")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C3008209"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3e3851d2-07c0-4d66-83c8-c47e1bb4e811")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/2 Wireless transmitter 13 56 MHz/")
+	(sheetfile "2_Wireless_transmitter_13_56_MHz.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.21 -1.010001)
+		(end -1.21 1.01)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "4ef341d7-048c-42f5-94aa-307512c73a06")
+	)
+	(fp_line
+		(start -1.21 1.01)
+		(end 1.21 1.01)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "656fa966-39c2-467c-bc9c-162d2d555319")
+	)
+	(fp_line
+		(start 1.21 -1.010001)
+		(end -1.21 -1.010001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "580774a1-0b76-4e52-a8cf-8f145c419a55")
+	)
+	(fp_line
+		(start 1.21 1.01)
+		(end 1.21 -1.010001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "9d684815-c092-40fa-aa8c-42669398b9ea")
+	)
+	(fp_line
+		(start -1.000001 -0.800001)
+		(end -1.000001 0.800001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "ca124167-242b-4f58-bc56-cd6d9ba0e7b3")
+	)
+	(fp_line
+		(start -1.000001 0.800001)
+		(end 1.000001 0.800001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "454800f5-58cb-4ab7-ae70-fad7e4611476")
+	)
+	(fp_line
+		(start 1.000001 -0.800001)
+		(end -1.000001 -0.800001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7eadc143-077a-4749-ad13-3144b3b7b6df")
+	)
+	(fp_line
+		(start 1.000001 0.800001)
+		(end 1.000001 -0.800001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "ec8e5edf-d7ca-496f-a55a-849a39e8aded")
+	)
+	(pad "1" smd roundrect
+		(at -0.700001 0.549999)
+		(size 0.900001 0.800001)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "e29b333d-cdf4-4ec7-9ba7-cdff83000185")
+	)
+	(pad "2" smd roundrect
+		(at 0.700001 0.549999)
+		(size 0.900001 0.800001)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "93c6301f-50a9-4dbc-9876-3f02b556666b")
+	)
+	(pad "3" smd roundrect
+		(at 0.700001 -0.549999)
+		(size 0.900001 0.800001)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "dc92928a-9ed7-402c-ae2b-948429975260")
+	)
+	(pad "4" smd roundrect
+		(at -0.700001 -0.549999)
+		(size 0.900001 0.800001)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "7565f60d-1952-460f-ba34-146b1af7205b")
+	)
+	(embedded_fonts no)
+)

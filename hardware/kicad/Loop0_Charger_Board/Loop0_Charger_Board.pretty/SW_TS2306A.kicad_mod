@@ -1,0 +1,202 @@
+(footprint "SW_TS2306A"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0.749998 1.709999 0)
+		(layer "F.Fab")
+		(uuid "8fd44527-806a-420e-8294-9925c9586a9e")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom mirror)
+		)
+	)
+	(property "Value" "SW_TS2306A"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "aaa1f1dd-c598-4427-8b3d-d25585ba2dd9")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "2e975db2-fd3b-4664-846b-a0f29b16d9e4")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "51ae3426-ae3d-4773-b85d-472d6c1c69ad")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "SHOU HAN"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1a4b48fb-8e55-42b2-a085-8360bfc4619f")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "TS2306A 200gf 002"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "6062f5b7-eddc-4246-8b8a-9d7513a298aa")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "77839c2d-87ad-4cd4-9bba-e60e67975292")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C5363482"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "cf8cbd6a-d11c-4ba5-8cef-e4385bbc2f6a")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/3 Controller power measurement buttons and lights/")
+	(sheetfile "3_Controller_power_measurement_buttons_and_lights.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.110001 -1.06)
+		(end -2.110001 1.06)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "1b8f20c4-e932-405f-aa92-b9aa48e9a973")
+	)
+	(fp_line
+		(start -2.110001 1.06)
+		(end 2.110001 1.06)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "14fd366e-fa69-43d7-b555-46c1dc3fe44d")
+	)
+	(fp_line
+		(start 2.110001 -1.06)
+		(end -2.110001 -1.06)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "93500d09-2ffb-4a5b-bafe-6623b2e5e80b")
+	)
+	(fp_line
+		(start 2.110001 1.06)
+		(end 2.110001 -1.06)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "ac202449-8b03-4222-9727-001a66c8977d")
+	)
+	(fp_line
+		(start -1.5 -1.000001)
+		(end -1.5 1.000001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7b53dadf-d1db-4992-9589-9c6bf7def3b2")
+	)
+	(fp_line
+		(start -1.5 1.000001)
+		(end 1.499999 1.000001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "ea9ce849-7002-4c06-af68-d6ae50e2fd67")
+	)
+	(fp_line
+		(start 1.499999 -1.000001)
+		(end -1.5 -1.000001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "4bf11dc0-fd77-47a2-8e08-5e6a825af9f0")
+	)
+	(fp_line
+		(start 1.499999 1.000001)
+		(end 1.499999 -1.000001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "0ee6a7d5-6742-431b-a1c8-545f258a0cbb")
+	)
+	(pad "1" smd roundrect
+		(at -1.65 0)
+		(size 0.800001 1.524)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "249bafe0-7170-4861-9a5a-d42bd19bb460")
+	)
+	(pad "2" smd roundrect
+		(at 1.649999 0)
+		(size 0.800001 1.524)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "5f9a7bfd-bf50-4af8-bc45-2b897b9da2cb")
+	)
+	(embedded_fonts no)
+)

@@ -1,0 +1,222 @@
+(footprint "WLCSP6_1.5x1.0_P0.4"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.499999 -0.710001 0)
+		(layer "F.Fab")
+		(uuid "d603b8d8-97d3-4439-adaa-86d562edd9e8")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "WLCSP6_1.5x1.0_P0.4"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "10151f37-df95-4bb7-86ec-392c6628e8fd")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b9c908a4-2d4d-443b-bdbd-b983f808bfd5")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1afc7fa2-c0c5-4416-a5e1-6886c5e1f4cc")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "ams OSRAM"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "68889be2-3f31-43de-b310-da679177520c")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "AS6221-AWLT-L"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "64370bcc-7b8e-40ef-8b89-d76481ef809d")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ea6c9b1a-d05f-42a7-af3d-151308e8ea36")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C3663179"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "70627255-f128-4bc5-87f9-d50578b8337c")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/2 Lights photodiodes and skin temperature/")
+	(sheetfile "2_Lights_photodiodes_and_skin_temperature.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.809998 -0.559999)
+		(end -0.809998 0.559999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "86154453-8a73-4141-965b-a9142f92544d")
+	)
+	(fp_line
+		(start -0.809998 0.559999)
+		(end 0.810001 0.559999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "cc101649-419e-47cf-8015-b86a838f32c1")
+	)
+	(fp_line
+		(start 0.810001 -0.559999)
+		(end -0.809998 -0.559999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "7759a77c-3eaa-4a3b-a0bd-0f97055185ee")
+	)
+	(fp_line
+		(start 0.810001 0.559999)
+		(end 0.810001 -0.559999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "f5cf99ca-0995-49ee-bb74-a5f60446deab")
+	)
+	(fp_line
+		(start -0.749999 -0.499999)
+		(end -0.749999 0.499999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b51e8773-b4c0-4d97-8e6d-aa984e3fc230")
+	)
+	(fp_line
+		(start -0.749999 0.499999)
+		(end 0.750001 0.499999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "05a6fda7-774c-45a4-9773-9a05bce00cf0")
+	)
+	(fp_line
+		(start 0.750001 -0.499999)
+		(end -0.749999 -0.499999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "0c831a4c-33d4-4be9-b394-16ab1d10ef77")
+	)
+	(fp_line
+		(start 0.750001 0.499999)
+		(end 0.750001 -0.499999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "ba8f25cc-4aa6-4d26-91a4-0e7f8fc99f28")
+	)
+	(pad "A1" smd circle
+		(at -0.399999 -0.199999)
+		(size 0.2 0.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "31d9d5a0-3862-499a-bc92-26bca144033a")
+	)
+	(pad "A2" smd circle
+		(at 0 -0.199999)
+		(size 0.2 0.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "9deeed1d-2f27-4fb2-9cc3-a02c6302ff1e")
+	)
+	(pad "A3" smd circle
+		(at 0.400002 -0.199999)
+		(size 0.2 0.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "f38a8143-4f21-4827-b56a-a474ab7aec66")
+	)
+	(pad "B1" smd circle
+		(at -0.399999 0.2)
+		(size 0.2 0.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "c8ab9410-cf44-48a6-a94a-49e0861f2f6b")
+	)
+	(pad "B2" smd circle
+		(at 0 0.2)
+		(size 0.2 0.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "d2bb3d3b-d284-49cb-b627-06727c56cbc7")
+	)
+	(pad "B3" smd circle
+		(at 0.400002 0.2)
+		(size 0.2 0.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(uuid "728853a5-259c-410f-9dbc-a44e7edc2ec7")
+	)
+	(embedded_fonts no)
+)

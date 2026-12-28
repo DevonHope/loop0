@@ -1,0 +1,202 @@
+(footprint "L_0201"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0.499996 -0.910001 180)
+		(layer "F.Fab")
+		(uuid "2c87a1b2-d375-4d4d-b3ff-a2e45f70c34e")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "L_0201"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "cba1a5ee-9e44-431f-be0d-f9b05d93ebe6")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "c5f1c8bf-0770-4328-8e09-a2947deb170a")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f012a19d-f580-4f19-b792-4345d598f3f4")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "Murata"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8d8c15bb-7689-45ff-a6c1-1beee528aebe")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "LQP03HQ2N2B02D"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d4c36406-e37e-4615-adbc-cce479bfe0e2")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ac8591cc-19b3-4d0c-ba0e-bd33e8a510a3")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C1329438"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fe80ed83-7de1-468b-9e76-b3ce3bfe5391")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/4 Clocks radio antenna and finger contact/")
+	(sheetfile "4_Clocks_radio_antenna_and_finger_contact.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.609999 -0.26)
+		(end -0.609999 0.259999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "05d7581f-e063-4c88-b6a9-9cc769328994")
+	)
+	(fp_line
+		(start -0.609999 0.259999)
+		(end 0.610001 0.259999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "6d0a9e5e-27cc-4a76-ba25-74dd24ca4ac9")
+	)
+	(fp_line
+		(start 0.610001 -0.26)
+		(end -0.609999 -0.26)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "84ccd048-62cf-4d67-bba1-b70e6decb9b4")
+	)
+	(fp_line
+		(start 0.610001 0.259999)
+		(end 0.610001 -0.26)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "f52c1ae7-d6cd-4013-bea0-405a1fd537a0")
+	)
+	(fp_line
+		(start -0.3 -0.15)
+		(end -0.3 0.149999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "76a59f93-b8a5-4c56-9fb2-a45bdec5fc61")
+	)
+	(fp_line
+		(start -0.3 0.149999)
+		(end 0.299999 0.149999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "c36da4e8-60e7-4d0d-9a20-45fa6f31906d")
+	)
+	(fp_line
+		(start 0.299999 -0.15)
+		(end -0.3 -0.15)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "418258fe-70b9-44e0-8387-b72f51d49760")
+	)
+	(fp_line
+		(start 0.299999 0.149999)
+		(end 0.299999 -0.15)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "cc5e58b0-e197-4411-b31d-23fd175fbadc")
+	)
+	(pad "1" smd roundrect
+		(at -0.32 0)
+		(size 0.459999 0.399999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "468dc82c-a036-4697-85c5-3b85fc2c7048")
+	)
+	(pad "2" smd roundrect
+		(at 0.320002 0)
+		(size 0.459999 0.399999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "327e4197-8825-49c5-ad66-439f4e85553c")
+	)
+	(embedded_fonts no)
+)

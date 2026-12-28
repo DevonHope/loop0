@@ -1,0 +1,331 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "d4baf76d-4eb1-5321-bfe5-754edc69d4a3")
+	(paper "A4")
+	(title_block
+		(title "Loop0 Main Board")
+	)
+	(lib_symbols)
+	(sheet
+		(at 110 80)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "7c871917-39e3-55f5-b8b2-f6e5b1d3d349")
+		(property "Sheetname" "5 Memory and motion"
+			(at 110 79.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "5_Memory_and_motion.kicad_sch"
+			(at 110 105.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "6")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 25 80)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "8aab38c3-3e84-56c2-8e8e-34cfad5e5dd6")
+		(property "Sheetname" "4 Clocks radio antenna and finger contact"
+			(at 25 79.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "4_Clocks_radio_antenna_and_finger_contact.kicad_sch"
+			(at 25 105.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 25 125)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "9116af59-882d-599a-9f66-dbf3c5afcb4d")
+		(property "Sheetname" "7 Sensor board plug and bare lands"
+			(at 25 124.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "7_Sensor_board_plug_and_bare_lands.kicad_sch"
+			(at 25 150.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "8")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 110 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "9dfe341b-83fe-560d-b9da-9924e098cd96")
+		(property "Sheetname" "2 Supplies"
+			(at 110 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "2_Supplies.kicad_sch"
+			(at 110 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 195 80)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "dc54f806-922e-5c5d-8d5a-5d7ba353f781")
+		(property "Sheetname" "6 Supervisor motor and lights"
+			(at 195 79.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "6_Supervisor_motor_and_lights.kicad_sch"
+			(at 195 105.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "7")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 195 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "f7fdc625-e855-5fbd-9d6e-ccdd9703c8c9")
+		(property "Sheetname" "3 Processor"
+			(at 195 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "3_Processor.kicad_sch"
+			(at 195 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 25 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "fb34aa83-5668-5cc7-959a-687a287e9cf0")
+		(property "Sheetname" "1 Charging and cell"
+			(at 25 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "1_Charging_and_cell.kicad_sch"
+			(at 25 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/d4baf76d-4eb1-5321-bfe5-754edc69d4a3"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+)

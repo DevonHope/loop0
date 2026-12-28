@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "Loop0_Charging_Coil")(type "KiCad")(uri "${KIPRJMOD}/Loop0_Charging_Coil.pretty")(options "")(descr "From the EasyEDA project"))
+)

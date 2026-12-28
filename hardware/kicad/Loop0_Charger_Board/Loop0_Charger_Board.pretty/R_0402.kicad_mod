@@ -1,0 +1,202 @@
+(footprint "R_0402"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.749998 -0.519999 0)
+		(layer "F.Fab")
+		(uuid "dda65240-3b00-4465-9f54-115067aef3ab")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "R_0402"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5025f313-d418-42b5-9ada-9a6b105e3e16")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3284860a-cf8a-468f-9fba-c9a7e3c5852e")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "69cae2e3-644e-4875-a5e9-3ee175131006")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "UNI-ROYAL"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "018ff861-6da0-47e9-be28-5d2bf8adc703")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "0402WGF1001TCE"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "00027a23-2bcd-4463-b790-1ed4eeeca524")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8c1b4237-b2a4-46bc-8cf6-84a3dba9b065")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C11702"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "80e939c3-4b22-4c98-8583-1272f5303f7d")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/3 Controller power measurement buttons and lights/")
+	(sheetfile "3_Controller_power_measurement_buttons_and_lights.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.820001 -0.369999)
+		(end -0.820001 0.369999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "1a66d7c0-01b3-4dff-9a8c-e9a10da3c1a5")
+	)
+	(fp_line
+		(start -0.820001 0.369999)
+		(end 0.820001 0.369999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "fd4ea166-162d-4c00-8008-3c82c8d96a3a")
+	)
+	(fp_line
+		(start 0.820001 -0.369999)
+		(end -0.820001 -0.369999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "167b1661-9984-4b05-8e96-554f110a1e33")
+	)
+	(fp_line
+		(start 0.820001 0.369999)
+		(end 0.820001 -0.369999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "9e552b9e-11f1-41c3-bd01-9b5d5ea97509")
+	)
+	(fp_line
+		(start -0.499999 -0.25)
+		(end -0.499999 0.249999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "8eed465d-2c3b-4592-9b85-97ba7da8a288")
+	)
+	(fp_line
+		(start -0.499999 0.249999)
+		(end 0.499999 0.249999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7dfe3284-ffc7-4b43-8cf9-59a80a57ee1c")
+	)
+	(fp_line
+		(start 0.499999 -0.25)
+		(end -0.499999 -0.25)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "6d38708e-9bbe-4513-a1e3-51ddb85aa36b")
+	)
+	(fp_line
+		(start 0.499999 0.249999)
+		(end 0.499999 -0.25)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "61d63beb-5cce-4487-a7c2-520c7dc41812")
+	)
+	(pad "1" smd roundrect
+		(at -0.479999 0)
+		(size 0.559999 0.619999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "f8b00f2f-1f1d-410f-8d87-ace8326435e4")
+	)
+	(pad "2" smd roundrect
+		(at 0.479999 0)
+		(size 0.559999 0.619999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "d6c54277-b136-4395-ba49-502370f78ed2")
+	)
+	(embedded_fonts no)
+)

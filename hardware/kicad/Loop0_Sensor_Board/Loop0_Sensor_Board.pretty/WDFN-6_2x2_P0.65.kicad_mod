@@ -1,0 +1,242 @@
+(footprint "WDFN-6_2x2_P0.65"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0.749999 -1.959998 180)
+		(layer "F.Fab")
+		(uuid "72b70018-fd8d-4dea-b1bb-8a63774a5309")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "WDFN-6_2x2_P0.65"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "0cf50da6-bf1c-47c9-833e-a5cf8a0face4")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "c8b47da7-e6d6-4ce4-bfc6-f93f9720d124")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f0fe8280-c4eb-41cb-95ba-ab5ed7d2571d")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "onsemi"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "31f40e6c-e57c-4db0-8350-c2db29a20ff3")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "NCP730BMT500TBG"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "aec208cd-4d60-494c-93a9-537c22175102")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "2042f428-ebd4-46ee-8b5f-6832e1f9a3fc")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C892822"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "c5730b26-55ab-457c-864c-738f96660ce8")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/4 Wireless charging motor and plug/")
+	(sheetfile "4_Wireless_charging_motor_and_plug.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.06 -1.31)
+		(end -1.06 1.31)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "5eb30ada-083d-4eb0-9e98-c8425d19e51d")
+	)
+	(fp_line
+		(start -1.06 1.31)
+		(end 1.060001 1.31)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "075c2efa-97d2-452c-9d49-65590c955713")
+	)
+	(fp_line
+		(start 1.060001 -1.31)
+		(end -1.06 -1.31)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "c0ae0fd0-a5ce-4aa2-976a-edf9d8f3bd7c")
+	)
+	(fp_line
+		(start 1.060001 1.31)
+		(end 1.060001 -1.31)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "eb6c97a4-3f02-4663-8337-aa55d662f5c1")
+	)
+	(fp_line
+		(start -1 -1)
+		(end -1 0.999998)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "3607a7c1-6f62-4501-9156-84bafe365acf")
+	)
+	(fp_line
+		(start -1 0.999998)
+		(end 1.000001 0.999998)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b85932b4-2451-4459-a8c8-fceb0e35972a")
+	)
+	(fp_line
+		(start 1.000001 -1)
+		(end -1 -1)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "e529bc30-eebb-4577-8ae5-47d0b2a6aac8")
+	)
+	(fp_line
+		(start 1.000001 0.999998)
+		(end 1.000001 -1)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "bf643121-efa6-4338-9b7d-6a42d53279e6")
+	)
+	(pad "1" smd roundrect
+		(at -0.649998 0.999998)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "650e6e0a-9e91-48a2-b839-3ed3aae80dbe")
+	)
+	(pad "2" smd roundrect
+		(at 0 0.999998)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "15106b33-1f68-47bc-b2b3-318a5881b2b7")
+	)
+	(pad "3" smd roundrect
+		(at 0.650002 0.999998)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "0ba6d9b1-7ec3-4a3b-9b32-e28e89e867ee")
+	)
+	(pad "4" smd roundrect
+		(at 0.650002 -1)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "7d978cd5-ec0c-4734-baa0-73ab11ce74c1")
+	)
+	(pad "5" smd roundrect
+		(at 0 -1)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "4567a57b-03a7-40b5-b3cc-961560ddfeb1")
+	)
+	(pad "6" smd roundrect
+		(at -0.649998 -1)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "a2bb064b-7bc3-4949-878b-f0dc8937912f")
+	)
+	(pad "7" smd roundrect
+		(at 0 0)
+		(size 1.599999 1.000001)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "b8242fcd-1522-49ac-aa6f-0a786f4696d7")
+	)
+	(embedded_fonts no)
+)

@@ -1,0 +1,202 @@
+(footprint "DFN1006D-2"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.499999 -0.509999 0)
+		(layer "F.Fab")
+		(uuid "c18c77cf-b545-4bf7-a5c5-51aaf7481e1e")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "DFN1006D-2"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "716cd327-4289-4fd9-881c-717fba3ac3fb")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ea6b69e7-00a7-47b9-88b8-8a8a0cb6375b")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "69975fe0-0ad5-4ea1-a70f-c2cf805f278e")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "Nexperia"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "236adca0-0626-4a21-bbd5-e1c7bd6ee8d4")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "PMEG2005ELD,315"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5c2ea425-b1aa-43d1-9790-f3b473a7dbe8")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1831c387-cf6b-43fb-be1a-b19ea95ed584")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C458210"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "28eec430-6424-4550-a4cf-2cb962e08a89")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/4 Wireless charging motor and plug/")
+	(sheetfile "4_Wireless_charging_motor_and_plug.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.559999 -0.359999)
+		(end -0.559999 0.360002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "0f8aac4c-d5a3-4891-b1cc-62c0f24d793c")
+	)
+	(fp_line
+		(start -0.559999 0.360002)
+		(end 0.559999 0.360002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "3537d016-f257-4d59-b525-aa94dbf94958")
+	)
+	(fp_line
+		(start 0.559999 -0.359999)
+		(end -0.559999 -0.359999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "b2a398f8-4740-47c8-a626-6e4912a3c8ab")
+	)
+	(fp_line
+		(start 0.559999 0.360002)
+		(end 0.559999 -0.359999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "3e9c0539-3f09-45f5-9fcb-68893525a344")
+	)
+	(fp_line
+		(start -0.499999 -0.299999)
+		(end -0.499999 0.300002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b6dff72a-2065-4b61-8406-5384372c3f5e")
+	)
+	(fp_line
+		(start -0.499999 0.300002)
+		(end 0.499999 0.300002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b098dce9-1e84-498c-bdc8-aa4a89453ff0")
+	)
+	(fp_line
+		(start 0.499999 -0.299999)
+		(end -0.499999 -0.299999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7fba1497-c4e2-4bf8-9a93-92b4ea33518a")
+	)
+	(fp_line
+		(start 0.499999 0.300002)
+		(end 0.499999 -0.299999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "b54997ee-b078-4d07-8442-ba5ab355ff5c")
+	)
+	(pad "1" smd roundrect
+		(at -0.325 0)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "c106edb2-b43b-4ec7-8eb4-1924d1091c94")
+	)
+	(pad "2" smd roundrect
+		(at 0.325001 0)
+		(size 0.349999 0.499999)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "579ebf74-eeed-479d-896e-97636687deb0")
+	)
+	(embedded_fonts no)
+)

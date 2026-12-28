@@ -1,0 +1,151 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "3844f147-0f5e-5b40-9a65-945a53bf185c")
+	(paper "A4")
+	(title_block
+		(title "Loop0 Charger Board")
+	)
+	(lib_symbols)
+	(sheet
+		(at 25 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "6c59452e-5bb7-5fd6-9c73-d8247bc2790c")
+		(property "Sheetname" "1 USB C input cell and 5 V supply"
+			(at 25 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "1_USB_C_input_cell_and_5_V_supply.kicad_sch"
+			(at 25 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/3844f147-0f5e-5b40-9a65-945a53bf185c"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 195 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "7aa96807-187f-54e6-9646-6aa4c7b4614a")
+		(property "Sheetname" "3 Controller power measurement buttons and lights"
+			(at 195 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "3_Controller_power_measurement_buttons_and_lights.kicad_sch"
+			(at 195 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/3844f147-0f5e-5b40-9a65-945a53bf185c"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 110 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "f57bc084-3bf5-5593-8dc6-9a0b9ba8bf4b")
+		(property "Sheetname" "2 Wireless transmitter 13 56 MHz"
+			(at 110 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "2_Wireless_transmitter_13_56_MHz.kicad_sch"
+			(at 110 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/3844f147-0f5e-5b40-9a65-945a53bf185c"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+)

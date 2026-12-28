@@ -1,0 +1,170 @@
+(footprint "LANDS"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.999998 -0.609999 0)
+		(layer "F.Fab")
+		(uuid "4bf6485f-4690-4ec6-a087-6f7706e9b7d3")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "LANDS"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "450901dc-05f3-4306-82fb-ac128b4620d2")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "db336cbc-8a62-4581-b66a-2474c5046c29")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "90c926e4-2899-43b1-95d7-8902e1ed6106")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "NOT FITTED"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f5017fdc-e402-40f9-8f9b-b654fd7f9722")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "empty footprint"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "71ff399e-d602-4192-966b-f182e6c8bcf9")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/7 Sensor board plug and bare lands/")
+	(sheetfile "7_Sensor_board_plug_and_bare_lands.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.460001 -0.459999)
+		(end -0.460001 0.460002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "d7f1c309-ed7a-482c-919e-162c3939b529")
+	)
+	(fp_line
+		(start -0.460001 0.460002)
+		(end 0.459999 0.460002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "01fb65c9-11e2-4126-a12f-28ccab39beea")
+	)
+	(fp_line
+		(start 0.459999 -0.459999)
+		(end -0.460001 -0.459999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "dd1768a1-f3e2-4939-8ba1-11b8721cae88")
+	)
+	(fp_line
+		(start 0.459999 0.460002)
+		(end 0.459999 -0.459999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "7f860bea-c182-430d-a340-7ae7dd7f91e7")
+	)
+	(fp_line
+		(start -0.400002 -0.399999)
+		(end -0.400002 0.400002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "2e75c4ee-45f0-48b7-bf5e-fceee824e458")
+	)
+	(fp_line
+		(start -0.400002 0.400002)
+		(end 0.399999 0.400002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "3d396bc4-8389-4482-a0ca-fb7177e803f5")
+	)
+	(fp_line
+		(start 0.399999 -0.399999)
+		(end -0.400002 -0.399999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "87062662-2eb4-42b9-9979-68b06fb72d9d")
+	)
+	(fp_line
+		(start 0.399999 0.400002)
+		(end 0.399999 -0.399999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "c1fab92e-1017-43c0-81a0-e49ac1024274")
+	)
+	(pad "1" smd roundrect
+		(at 0 0)
+		(size 0.8001 0.8001)
+		(layers "F.Cu" "F.Mask")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "e1bd7ada-2f52-4b3f-8306-2483e86c3bfb")
+	)
+	(embedded_fonts no)
+)

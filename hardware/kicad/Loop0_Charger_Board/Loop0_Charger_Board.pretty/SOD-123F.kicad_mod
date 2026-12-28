@@ -1,0 +1,202 @@
+(footprint "SOD-123F"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0.499999 -1.559999 180)
+		(layer "F.Fab")
+		(uuid "eabccc87-06c1-4aef-a32f-6225a564be6f")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "SOD-123F"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "166ecb23-0ac3-4638-a978-c46106469dca")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "5e969bb8-e1ac-4505-912b-7348f774de09")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ceb33ce4-b09f-4751-a89e-7ae8efc037b2")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "Littelfuse"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3484355c-ba24-4e02-adf4-06bec7617de8")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "SMF5.0A"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f8f9c9cc-35b4-4b05-96c7-c50bbee48c85")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e91904cc-6680-45df-b960-67899f090230")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C151296"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "87bd01ea-bd82-4655-be6b-cbf143fbe1f9")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/1 USB C input cell and 5 V supply/")
+	(sheetfile "1_USB_C_input_cell_and_5_V_supply.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -2.410001 -0.91)
+		(end -2.410001 0.910001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "ab33fada-576e-4227-82f5-2f4f214f646c")
+	)
+	(fp_line
+		(start -2.410001 0.910001)
+		(end 2.41 0.910001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "a191bcd6-ffe3-42fd-a1e8-bd5a25a1e606")
+	)
+	(fp_line
+		(start 2.41 -0.91)
+		(end -2.410001 -0.91)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "643a56e7-0aa2-497a-a9b1-b738a27ac07c")
+	)
+	(fp_line
+		(start 2.41 0.910001)
+		(end 2.41 -0.91)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "f0f86a60-b619-46f9-82d2-277660e27159")
+	)
+	(fp_line
+		(start -1.849999 -0.850001)
+		(end -1.849999 0.850001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "e5be6121-dcc3-4f4b-8fb1-5104202a22a9")
+	)
+	(fp_line
+		(start -1.849999 0.850001)
+		(end 1.849998 0.850001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "e9a56935-06ae-4008-9301-c3e42a433ff4")
+	)
+	(fp_line
+		(start 1.849998 -0.850001)
+		(end -1.849999 -0.850001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "eb0e43fb-7054-491b-88d2-2a6770fc8183")
+	)
+	(fp_line
+		(start 1.849998 0.850001)
+		(end 1.849998 -0.850001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "ec0c2dd7-dd46-4d1c-b75a-fe420d05d354")
+	)
+	(pad "1" smd roundrect
+		(at -1.749999 0)
+		(size 1.2 1.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "37c2da69-7fe2-48b3-b268-a4916184faae")
+	)
+	(pad "2" smd roundrect
+		(at 1.749999 0)
+		(size 1.2 1.2)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "418dfcea-b02c-4413-bc31-dfb9a9bdf98f")
+	)
+	(embedded_fonts no)
+)

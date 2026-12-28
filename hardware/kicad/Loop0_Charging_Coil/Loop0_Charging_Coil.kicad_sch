@@ -1,0 +1,61 @@
+(kicad_sch
+	(version 20260306)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "dd4684e3-c43b-5ac8-aecc-41fc0ab0649a")
+	(paper "A4")
+	(title_block
+		(title "Loop0 Charging Coil")
+	)
+	(lib_symbols)
+	(sheet
+		(at 25 35)
+		(size 70 25)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "42033553-c5cf-5fc5-b650-dafa19186350")
+		(property "Sheetname" "1 Receiver coil"
+			(at 25 34.3 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "1_Receiver_coil.kicad_sch"
+			(at 25 60.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project ""
+				(path "/dd4684e3-c43b-5ac8-aecc-41fc0ab0649a"
+					(page "2")
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+)

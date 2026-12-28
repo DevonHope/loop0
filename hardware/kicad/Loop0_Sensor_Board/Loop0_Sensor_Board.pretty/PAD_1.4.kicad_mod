@@ -1,0 +1,168 @@
+(footprint "PAD_1.4"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at 0.499999 1.41 0)
+		(layer "F.Fab")
+		(uuid "e4d310ad-3b7a-4a23-aff6-df2a49535340")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom mirror)
+		)
+	)
+	(property "Value" "PAD_1.4"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "7ef0cedd-e766-4b5f-9478-a197b1938282")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ec92fe32-afa7-4736-80b9-aea6131e2f8b")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "157e479e-79c9-41ce-b24f-89c15f4e1494")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "NO PART"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "f1d030b8-eda1-4eca-be4d-282ca39221b7")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "pad on the board"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e4590a25-1c80-4810-abfe-3811fe0190a0")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/3 Skin electrodes and contacts/")
+	(sheetfile "3_Skin_electrodes_and_contacts.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -0.760001 -0.760001)
+		(end -0.760001 0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "6fd25178-f8a3-4bd8-a58c-dcc06d4cc564")
+	)
+	(fp_line
+		(start -0.760001 0.760001)
+		(end 0.759999 0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "1c65baa8-f02f-4a7f-bf1b-6250e46e7d3f")
+	)
+	(fp_line
+		(start 0.759999 -0.760001)
+		(end -0.760001 -0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "37ba8ce0-55e7-47f6-a848-4e4dfd366e4d")
+	)
+	(fp_line
+		(start 0.759999 0.760001)
+		(end 0.759999 -0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "12edbe8e-6c8e-4950-be26-9f9b6d4d3637")
+	)
+	(fp_line
+		(start -0.700001 -0.700001)
+		(end -0.700001 0.700001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "54cfa0cb-b718-4ab5-aad0-b345c8a749f5")
+	)
+	(fp_line
+		(start -0.700001 0.700001)
+		(end 0.699999 0.700001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "f253572b-d244-4117-a819-1eb44210295f")
+	)
+	(fp_line
+		(start 0.699999 -0.700001)
+		(end -0.700001 -0.700001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "7f0b8b44-57b5-4c32-9b16-d02275a9af8a")
+	)
+	(fp_line
+		(start 0.699999 0.700001)
+		(end 0.699999 -0.700001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "30b2e030-391c-45f8-8412-b5e319989e37")
+	)
+	(pad "1" smd circle
+		(at 0 0)
+		(size 1.39954 1.39954)
+		(layers "F.Cu" "F.Mask")
+		(uuid "02d55bac-38e0-4f3c-8de8-c5178d2e17ab")
+	)
+	(embedded_fonts no)
+)

@@ -22,3 +22,9 @@ firmware/tests/test_ble
 firmware/tests/test_update
 *.pem
 firmware/tests/whole_band
+
+# KiCad: per-user state and backups
+*.kicad_prl
+*-backups/
+fp-info-cache
+~*.lck

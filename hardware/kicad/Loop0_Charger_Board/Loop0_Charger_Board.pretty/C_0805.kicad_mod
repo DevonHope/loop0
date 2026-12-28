@@ -1,0 +1,202 @@
+(footprint "C_0805"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.499999 -0.910001 0)
+		(layer "F.Fab")
+		(uuid "3073dc78-db9c-4632-901f-52c8c2652b52")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "C_0805"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "8b10ffab-b902-47a4-aa6f-72f56346bc3e")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "0c431139-7952-4031-9ba3-1ea84e42b6d0")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "08c02284-2782-44b2-a250-cf65beaf2a97")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "Samsung Electro-Mechanics"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4ca608b9-9b87-4cb3-9474-58bc914a0ecb")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "CL21A226MAQNNNE"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "9fa51faa-de21-4036-821d-9e74a3eca65d")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "1fdabc5f-ab0e-4aae-b641-6e324e3deb81")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C45783"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "51e4ef01-8c59-42f3-8e88-0e6b48cfb783")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/2 Wireless transmitter 13 56 MHz/")
+	(sheetfile "2_Wireless_transmitter_13_56_MHz.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.559999 -0.760001)
+		(end -1.559999 0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "2346213c-c2b6-4102-90da-68dfea98db19")
+	)
+	(fp_line
+		(start -1.559999 0.760001)
+		(end 1.56 0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "66644636-fe07-4bde-8199-f431ab2141bc")
+	)
+	(fp_line
+		(start 1.56 -0.760001)
+		(end -1.559999 -0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "cda3ba21-5186-4432-bff1-160805e66e22")
+	)
+	(fp_line
+		(start 1.56 0.760001)
+		(end 1.56 -0.760001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "284e3427-0a78-4378-8e88-2b8227ce400a")
+	)
+	(fp_line
+		(start -1 -0.625001)
+		(end -1 0.625)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a4988804-4c10-49ba-a7dd-7a483ef6c7da")
+	)
+	(fp_line
+		(start -1 0.625)
+		(end 1.000001 0.625)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "476105da-3bba-4531-8466-17ecdb1c76dc")
+	)
+	(fp_line
+		(start 1.000001 -0.625001)
+		(end -1 -0.625001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "ef27708a-ae13-48af-967f-5f10019c43d8")
+	)
+	(fp_line
+		(start 1.000001 0.625)
+		(end 1.000001 -0.625001)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "a3115d92-0699-4254-9b2a-d4715c14d211")
+	)
+	(pad "1" smd roundrect
+		(at -1 0)
+		(size 1.000001 1.4)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "2c685e67-2732-4972-9ae2-f3d450b530cc")
+	)
+	(pad "2" smd roundrect
+		(at 1.000001 0)
+		(size 1.000001 1.4)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "df63548c-df11-49ca-9ef4-7bbe39c7d73c")
+	)
+	(embedded_fonts no)
+)

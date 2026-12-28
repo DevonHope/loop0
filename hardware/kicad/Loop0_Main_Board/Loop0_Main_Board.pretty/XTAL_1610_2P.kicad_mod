@@ -1,0 +1,202 @@
+(footprint "XTAL_1610_2P"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "REF**"
+		(at -0.499999 -0.740001 0)
+		(layer "F.Fab")
+		(uuid "216d2d45-fdf1-4565-acbc-6f69a6e2b87e")
+		(effects
+			(font
+				(size 0.499999 0.499999)
+				(thickness 0.075001)
+			)
+			(justify left bottom)
+		)
+	)
+	(property "Value" "XTAL_1610_2P"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "61677170-e579-45d2-92f0-b154f69af8c4")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a14f5f21-a658-4902-95ba-1fbb6d479da7")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b07d3058-2db0-43d5-b6f6-067b03b71652")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER" "YXC Crystal Oscillators"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "a18ac8ee-a8a0-49c6-b682-8f60ba7f705b")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "MANUFACTURER PART" "XKWEL89CLI-112YLC-32.768K"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "48dacae2-08cf-42d8-a907-6ccdbaa5bb6a")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER" "LCSC"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "901b5467-f676-436f-83ec-b46822292af2")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(property "SUPPLIER PART" "C19078193"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "0c8e84f1-ee3a-4c4c-ac0e-bf1353db60d9")
+		(effects
+			(font
+				(size 0.4 0.4)
+				(thickness 0.06)
+			)
+		)
+	)
+	(sheetname "/4 Clocks radio antenna and finger contact/")
+	(sheetfile "4_Clocks_radio_antenna_and_finger_contact.kicad_sch")
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_line
+		(start -1.12 -0.589998)
+		(end -1.12 0.590002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "5ae07602-73a2-4a09-82b4-4ec76f4916f8")
+	)
+	(fp_line
+		(start -1.12 0.590002)
+		(end 1.12 0.590002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "dc8947f3-759b-426f-abdc-401121f1428f")
+	)
+	(fp_line
+		(start 1.12 -0.589998)
+		(end -1.12 -0.589998)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "6efef607-ca1c-4856-9837-a53ca118507a")
+	)
+	(fp_line
+		(start 1.12 0.590002)
+		(end 1.12 -0.589998)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.CrtYd")
+		(uuid "bcbf8880-bcfa-4139-a17d-ed46c8182636")
+	)
+	(fp_line
+		(start -0.800001 -0.499999)
+		(end -0.800001 0.500002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "86848cf2-0d03-4bec-8caa-de0aa6f75d62")
+	)
+	(fp_line
+		(start -0.800001 0.500002)
+		(end 0.799998 0.500002)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "fc7f863d-7ac0-4307-8a90-aa12271ac45c")
+	)
+	(fp_line
+		(start 0.799998 -0.499999)
+		(end -0.800001 -0.499999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "65ada86b-3622-4302-81dd-b705d8728256")
+	)
+	(fp_line
+		(start 0.799998 0.500002)
+		(end 0.799998 -0.499999)
+		(stroke
+			(width 0.05)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "3d4bbd4b-8131-4d4e-91f2-ff2744e622c5")
+	)
+	(pad "1" smd roundrect
+		(at -0.660001 0)
+		(size 0.800001 1.06)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "60b14cfa-e562-48aa-84ad-2109d5b44d78")
+	)
+	(pad "2" smd roundrect
+		(at 0.659999 0)
+		(size 0.800001 1.06)
+		(layers "F.Cu" "F.Mask" "F.Paste")
+		(roundrect_rratio 0.1)
+		(thermal_bridge_angle 45)
+		(uuid "f285c935-39b8-47db-815d-55c0ea9046f4")
+	)
+	(embedded_fonts no)
+)
