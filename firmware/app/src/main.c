@@ -17,7 +17,16 @@ LOG_MODULE_REGISTER(loop0, LOG_LEVEL_INF);
 static const struct device *const temp = DEV(skin_temp), *const gauge = DEV(gauge),
                                   *const hapt = DEV(haptic), *const light = DEV(light),
                                   *const nor = DEV(log_flash), *const wdt = DEV(watchdog0);
+static int dog = -1; /* the watchdog's channel */
+static bool searching; /* for the end of the log: over 11 s if the memory is full of rubbish, and the watchdog allows 4 */
 static int f_read(uint32_t a, void *b, size_t n) {
+    static uint16_t count;
+    if (searching && !(++count & 1023)) {
+        power_kick();
+        if (dog >= 0) {
+            wdt_feed(wdt, dog);
+        }
+    }
     return flash_read(nor, a, b, n);
 }
 static int f_write(uint32_t a, const void *b, size_t n) {
@@ -233,14 +242,16 @@ int main(void) {
     }
     /* a hang longer than 4 s resets the chip; the GreenPAK watches from outside as well */
     struct wdt_timeout_cfg w = {.window = {0, 4000}, .flags = WDT_FLAG_RESET_SOC};
-    int ch = device_is_ready(wdt) ? wdt_install_timeout(wdt, &w) : -1;
-    if (ch >= 0) {
+    dog = device_is_ready(wdt) ? wdt_install_timeout(wdt, &w) : -1;
+    if (dog >= 0) {
         wdt_setup(wdt, 0);
     }
     lp0_ppg_init(&ppg);
     lp0_sleep_reset(&rest);
     imu_init();
+    searching = true;
     bool log_ok = device_is_ready(nor) && lp0_log_open(&logbook, &flash) == 0;
+    searching = false;
     raw = raw_init();
     motor_on = !awake(hapt, false);
     awake(light, false);
@@ -484,8 +495,8 @@ int main(void) {
         lp0_log_pump(&band, 8); /* as many as ble_room lets through: a day of minutes in about 7 s */
         update_tick(now, ble_paired());
         power_kick();
-        if (ch >= 0) {
-            wdt_feed(wdt, ch);
+        if (dog >= 0) {
+            wdt_feed(wdt, dog);
         }
         k_mutex_unlock(&lock);
     }

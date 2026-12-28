@@ -57,9 +57,9 @@ static void scan(lp0_raw_t *r) {
             retire(r, b);
             continue;
         }
-        /* the first page numbers the block. If it is damaged the next ones can do it; a block with a torn first
+        /* the first page numbers the block. If it is damaged a later one does it; a block with a torn first
          * page and nothing after it stays without a number and is reused like an old one */
-        for (uint32_t p = 0; p < 4; p++) {
+        for (uint32_t p = 0; p < LP0_RAW_PAGES; p++) {
             int h = head(r, b * LP0_RAW_PAGES + p, &seq, &used, &crc);
             if (h == 1)
                 r->base[b] = seq - p;

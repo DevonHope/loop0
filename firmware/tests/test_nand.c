@@ -239,6 +239,32 @@ int main(void) {
     CHECK(page(0, &P), "the oldest page is still there");
     CHECK(!nd.broke, "rules of the chip: %s", nd.why);
     printf("raw log: 400 power cuts, nothing lost that was stored\n");
+    /* ---- the first pages of the newest block cannot be read any more: the good ones behind them must stay */
+    for (int k = 1; k < 40; k += k < 8 ? 1 : 10) {
+        run(30, false);
+        lp0_raw_flush(&R);
+        boot(); /* the next page begins a new block */
+        uint32_t start = R.next, lost = 0;
+        for (int i = 0; i < 40; i++) {
+            run(30, false);
+            lp0_raw_flush(&R);
+        }
+        uint32_t end = R.next, hurt = R.block * 64u;
+        CHECK(end == start + 40 && R.base[R.block] == start, "40 pages in one block");
+        for (int i = 0; i < k; i++)
+            nd.errs[hurt + (uint32_t)i] = 9; /* more wrong bits than the chip can mend */
+        boot();
+        CHECK(R.next == end, "%d damaged pages: goes on at %u, wanted %u", k, R.next, end);
+        run(30, false);
+        lp0_raw_flush(&R);
+        for (uint32_t s = start; s < end + 1; s++)
+            lost += s < start + (uint32_t)k ? page(s, &P) : !page(s, &P);
+        CHECK(!lost, "%d damaged pages: %u of the others lost", k, lost);
+        for (int i = 0; i < k; i++)
+            nd.errs[hurt + (uint32_t)i] = 0;
+    }
+    CHECK(!nd.broke, "rules of the chip: %s", nd.why);
+    printf("raw log: good pages behind damaged ones stay\n");
 
     /* ---- blocks that wear out */
     uint16_t b0 = R.bad;

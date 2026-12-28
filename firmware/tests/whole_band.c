@@ -512,7 +512,7 @@ int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *
 int i2c_reg_write_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t v) { MUST(d->id == NODE_i2c5, "wrong bus"); return bq_awake(a) ? bq_heard = ns, bq[reg] = v, 0 : -EIO; }
 static void bq_defaults(void) { memset(bq, 0, sizeof bq), bq[0x12] = 0x3C, bq[0x13] = 8, bq[0x14] = 2, bq[0x65] = 0x27; }
 uint32_t am_hal_pwrctrl_sram_config(am_hal_pwrctrl_sram_memcfg_t *c) { (void)c; return 0; }
-int flash_read(const struct device *d, long a, void *b, size_t n) { (void)d; MUST(a >= 0 && a + n <= sizeof keep->nor, "log address"); memcpy(b, keep->nor + a, n); return 0; }
+int flash_read(const struct device *d, long a, void *b, size_t n) { (void)d; MUST(a >= 0 && a + n <= sizeof keep->nor, "log address"); ns += (int64_t)(n + 6) * 1000; memcpy(b, keep->nor + a, n); return 0; } /* 8 MHz: 2 bytes for its status, 4 for command and address */
 int flash_write(const struct device *d, long a, const void *b, size_t n) {
     (void)d;
     MUST(a >= 0 && a + n <= sizeof keep->nor, "log address");
@@ -591,6 +591,12 @@ static void world(char *s) {
     else if (DO("tap")) {
         if (imu_tapped((int)a) && on_tap)
             on_tap(NULL, NULL), taps_seen++;
+    } else if (DO("spoil")) { /* one wrong bit in each of the first records of the minute log */
+        for (int i = 0; i < (int)a; i++)
+            keep->nor[i * LP0_REC + 10] ^= 1;
+    } else if (DO("rubbish")) { /* the minute log's memory, all but the first sector */
+        for (size_t i = 4096; i < sizeof keep->nor; i++)
+            keep->nor[i] = (uint8_t)(rand() >> 7);
     } else if (DO("hang")) { /* the main loop stops for so long */
         th[0].wake = ns + (int64_t)(a * 1e9);
     } else if (DO("lamps")) {

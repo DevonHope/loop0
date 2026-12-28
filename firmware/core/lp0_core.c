@@ -211,16 +211,18 @@ static uint32_t addr(const lp0_log_t *l, uint32_t i) {
     uint32_t s = i % l->slots;
     return s / l->per * l->f->sector + s % l->per * LP0_REC;
 }
+static uint32_t le32(const uint8_t *b) {
+    return b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
+}
+/* 0 good, -1 blank or a failed read, -2 damaged. Rubbish has a right checksum once in 65,536 places, so the number must
+ * belong to the place as well */
 static int raw_get(lp0_log_t *l, uint32_t slot, uint8_t *b) {
     if (l->f->read(addr(l, slot), b, LP0_REC))
         return -1;
     for (int i = 0; i < LP0_REC; i++)
         if (b[i] != 0xFF)
-            return lp0_crc16(b, 18) == (b[18] | b[19] << 8) ? 0 : -2;
+            return lp0_crc16(b, 18) == (b[18] | b[19] << 8) && le32(b) % l->slots == slot % l->slots ? 0 : -2;
     return -1;
-}
-static uint32_t le32(const uint8_t *b) {
-    return b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
 }
 int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f) {
     l->f = f;
@@ -232,14 +234,15 @@ int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f) {
     uint32_t hi = 0;
     for (uint32_t s = 0; s < l->slots; s += l->per)
         for (uint32_t k = 0; k < l->per; k++) {
-            if (raw_get(l, s + k, b) == 0) {
+            int e = raw_get(l, s + k, b);
+            if (e == 0) {
                 uint32_t i = le32(b);
                 if (!any || i > hi)
                     hi = i;
                 any = true;
                 break;
             }
-            if (k > 3)
+            if (k > 3 && e == -1) /* blank. Damaged ones do not count: good records may follow */
                 break;
         }
     if (!any)

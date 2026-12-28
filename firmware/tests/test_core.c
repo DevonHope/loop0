@@ -158,6 +158,158 @@ static void worn_test(void) {
             break;
     }
 }
+/* The search for the end of the log after a restart. A damaged record must never hide the good ones behind it: the next
+ * minute would erase their sector. Record i holds the time 1000 + 60 i, so every record can be told from every other */
+static uint32_t reads, blank_size;
+static int counted_read(uint32_t a, void *b, size_t n) { return reads++, f_read(a, b, n); }
+static int blank_read(uint32_t a, void *b, size_t n) { return reads++, a + n > blank_size ? -1 : (memset(b, 0xFF, n), 0); }
+static uint8_t *at(const lp0_log_t *l, uint32_t i) { return fl + i % l->slots / l->per * 4096 + i % l->slots % l->per * LP0_REC; }
+static void log_fill(lp0_log_t *l, uint32_t count) { /* a new flash with this many records written to it */
+    memset(fl, 0xFF, FSIZE);
+    CHECK(!lp0_log_open(l, &FLASH) && !l->next, "new flash");
+    while (l->next < count) {
+        lp0_log_record_t r = {.time = 1000 + l->next * 60, .hr_x10 = 600};
+        if (lp0_log_add(l, &r))
+            break;
+    }
+    CHECK(l->next == count, "filled with %u of %u", l->next, count);
+}
+static bool log_good(lp0_log_t *l, uint32_t i) {
+    lp0_log_record_t g;
+    return !lp0_log_get(l, i, &g) && g.index == i && g.time == 1000 + i * 60;
+}
+/* Restart, then write the next minute, as the band does. was = the log before the restart. Every record that could be read then
+ * must still be there, but for the oldest sector when a new one is begun. Returns how many good records were lost */
+static uint32_t log_restart(lp0_log_t *was, lp0_log_t *l, uint32_t want_next) {
+    static uint8_t ok[FSIZE / LP0_REC];
+    uint32_t lost = 0;
+    for (uint32_t i = was->first; i < was->next; i++)
+        ok[i - was->first] = log_good(was, i);
+    CHECK(!lp0_log_open(l, &FLASH), "open");
+    CHECK(l->next == want_next, "goes on at %u, wanted %u", l->next, want_next);
+    lp0_log_record_t r = {.time = 1000 + l->next * 60, .hr_x10 = 600};
+    CHECK(!lp0_log_add(l, &r) && log_good(l, l->next - 1), "the next minute");
+    for (uint32_t i = was->first; i < was->next; i++)
+        lost += ok[i - was->first] && !log_good(l, i) && i + l->slots >= l->next / l->per * l->per + l->per;
+    return lost;
+}
+static void log_scan_test(void) {
+    lp0_log_t l, q;
+    log_fill(&l, 0);
+    const uint32_t per = l.per, ring = l.slots;
+    /* the sector in use starts here: the only one, after two full ones, after the log has gone round twice */
+    const uint32_t start[3] = {0, 2 * per, 2 * ring + 3 * per};
+    for (int w = 0; w < 3; w++) {
+        const uint32_t s = start[w];
+        for (uint32_t k = 4; k <= 5; k++) { /* k damaged ones, then a single good one */
+            log_fill(&l, s + k + 1);
+            for (uint32_t i = 0; i < k; i++)
+                at(&l, s + i)[10] ^= 1;
+            CHECK(log_restart(&l, &q, s + k + 1) == 0 && log_good(&q, s + k), "%u damaged, then a good one, sector at %u", k, s);
+        }
+        log_fill(&l, s + per); /* all but the last one of the sector */
+        for (uint32_t i = 0; i + 1 < per; i++)
+            at(&l, s + i)[10] ^= 1;
+        CHECK(log_restart(&l, &q, s + per) == 0 && log_good(&q, s + per - 1), "only the last of the sector is good, sector at %u", s);
+        /* every count of damaged ones in front, and three kinds of damage */
+        uint32_t lost = 0;
+        for (uint32_t k = 0; k < per; k += k < 12 ? 1 : 13)
+            for (int kind = 0; kind < 3; kind++) {
+                log_fill(&l, s + (k + 9 < per ? k + 9 : per));
+                for (uint32_t i = 0; i < k; i++)
+                    if (kind == 0)
+                        at(&l, s + i)[i % LP0_REC] ^= 1 << i % 8; /* one bit */
+                    else if (kind == 1)
+                        memset(at(&l, s + i), 0, LP0_REC); /* all zeros */
+                    else
+                        memset(at(&l, s + i) + 1 + i % 18, 0xFF, LP0_REC - 1 - i % 18); /* cut off */
+                lost += log_restart(&l, &q, l.next);
+            }
+        CHECK(!lost, "%u good records lost behind damaged ones, sector at %u", lost, s);
+    }
+    /* older records and the numbers go on, also for the restart after this one */
+    log_fill(&l, 2 * ring + 3 * per + 40);
+    for (uint32_t i = 0; i < 5; i++)
+        at(&l, 2 * ring + 3 * per + i)[4] ^= 0x10;
+    CHECK(log_restart(&l, &q, l.next) == 0 && q.first == l.first, "after going round: first %u, wanted %u", q.first, l.first);
+    CHECK(log_good(&q, q.first) && log_good(&q, 2 * ring + 3 * per - 1), "the older sectors");
+    for (int i = 0; i < 300; i++) {
+        lp0_log_record_t r = {.time = 1000 + q.next * 60};
+        CHECK(!lp0_log_add(&q, &r) && log_good(&q, q.next - 1), "and on");
+    }
+    CHECK(!lp0_log_open(&l, &FLASH) && l.next == q.next && l.first == q.first, "the restart after that");
+    /* nothing good in the newest sector: it is used again from its start, and nothing older is lost */
+    log_fill(&l, 2 * per + 30);
+    for (uint32_t i = 0; i < 30; i++)
+        at(&l, 2 * per + i)[0] ^= 1;
+    CHECK(log_restart(&l, &q, 2 * per) == 0, "a sector with nothing good in it");
+    /* random damage, a random number of records, restart after restart */
+    uint32_t lost = 0, spoiled = 0;
+    for (int round = 0; round < 400; round++) {
+        uint32_t n = (uint32_t)((rnd() + 1) * 1.4f * ring), end = 0;
+        log_fill(&l, n);
+        float share = (rnd() + 1) * 0.5f;
+        for (uint32_t i = l.first; i < l.next; i++)
+            if ((i >= (n ? n - 1 : 0) / per * per || i % 7 == 0) && (rnd() + 1) * 0.5f < share)
+                at(&l, i)[(int)((rnd() + 1) * 9.99f)] ^= 0x20, spoiled++;
+        for (uint32_t i = l.first; i < l.next; i++)
+            end = log_good(&l, i) ? i + 1 : end;
+        /* the damaged ones behind the last good one are stepped over, up to the end of their sector */
+        lost += log_restart(&l, &q, !end || end % per == 0 ? end : end / per == (n - 1) / per ? n : (end / per + 1) * per);
+    }
+    CHECK(!lost, "%u good records lost in 400 random restarts", lost);
+    printf("log search: %u records damaged at random, %u good ones lost\n", spoiled, lost);
+    /* a power cut after each byte of the last record: that record is refused, the rest stays, the next slot is used */
+    for (int cut = 0; cut < LP0_REC; cut++)
+        for (uint32_t n = 1; n < 2 * per; n += 67) {
+            log_fill(&l, n);
+            lp0_log_t was = l;
+            lp0_log_record_t r = {.time = 77, .hr_x10 = 600};
+            fail_after = cut;
+            CHECK(lp0_log_add(&l, &r), "power cut");
+            fail_after = -1;
+            CHECK(log_restart(&was, &q, n + (cut > 0)) == 0 && (!cut || !log_good(&q, n)), "cut after %d bytes of record %u", cut, n);
+        }
+    /* a right checksum in the wrong place is chance, one in 65,536: it must not move the end of the log */
+    log_fill(&l, per + 30);
+    {
+        uint8_t *p = at(&l, 9 * per + 7);
+        lp0_log_record_t odd = {.index = 4000000123u, .time = 5};
+        lp0_log_record_pack(&odd, p);
+        uint16_t c = lp0_crc16(p, 18);
+        p[18] = (uint8_t)c, p[19] = (uint8_t)(c >> 8);
+        memset(at(&l, 9 * per), 0, 7 * LP0_REC);
+        CHECK(log_restart(&l, &q, per + 30) == 0 && log_good(&q, 0), "a record in the wrong place");
+        /* the same in the sector in use */
+        log_fill(&l, per + 30);
+        lp0_log_record_pack(&odd, at(&l, per + 12));
+        c = lp0_crc16(at(&l, per + 12), 18);
+        at(&l, per + 12)[18] = (uint8_t)c, at(&l, per + 12)[19] = (uint8_t)(c >> 8);
+        CHECK(log_restart(&l, &q, per + 30) == 0 && log_good(&q, 0), "a record in the wrong place, sector in use");
+    }
+    /* the rest of the flash full of rubbish, again and again */
+    lost = 0;
+    for (int round = 0; round < 60; round++) {
+        log_fill(&l, per + 30);
+        for (uint32_t i = 2 * 4096; i < FSIZE; i++)
+            fl[i] = (uint8_t)((rnd() + 1) * 127.99f);
+        CHECK(!lp0_log_open(&q, &FLASH), "open");
+        lost += q.next != per + 30 || q.first || !log_good(&q, 0) || !log_good(&q, per + 29);
+    }
+    CHECK(!lost, "rubbish hid the log in %u of 60 starts", lost);
+    /* an empty flash: five reads a sector and no more, or the start takes too long */
+    const lp0_flash_t small = {counted_read, f_write, f_erase, FSIZE, 4096}, big = {blank_read, f_write, f_erase, 8u << 20, 4096};
+    memset(fl, 0xFF, FSIZE);
+    reads = 0;
+    CHECK(!lp0_log_open(&q, &small) && !q.next && reads == 5 * FSIZE / 4096, "empty flash: %u reads", reads);
+    blank_size = 8u << 20;
+    reads = 0;
+    CHECK(!lp0_log_open(&q, &big) && !q.next && reads == 10240, "empty 8 MB: %u reads", reads);
+    /* a full and healthy one: one read a sector, then the newest sector once */
+    log_fill(&l, 2 * ring);
+    reads = 0;
+    CHECK(!lp0_log_open(&q, &small) && reads == FSIZE / 4096 + per, "full flash: %u reads", reads);
+}
 int main(void) {
     CHECK(lp0_crc16((const uint8_t *)"123456789", 9) == 0x29B1, "crc");
     /* pulse: clean, noisy, drifting */
@@ -573,6 +725,7 @@ int main(void) {
     uint16_t av = lp0_minute_take(&mi);
     CHECK(av == 551, "average of the seconds with a pulse: %d", av);
     CHECK(lp0_minute_take(&mi) == 0, "the next minute starts empty");
+    log_scan_test();
     worn_test();
     printf("%d checks, %d failed\n", all, bad);
     return bad != 0;

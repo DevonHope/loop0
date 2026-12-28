@@ -1,5 +1,18 @@
 # What changed
 
+## Firmware 0.12.2, 29 December 2026
+
+Two faults that could lose stored data are fixed, also in the finished [files to flash](firmware/ready-to-flash). Tested on a computer, not on a real band.
+
+| Before | Now | From |
+|---|---|---|
+| Data loss: after a restart the band gave up on a sector of the minute log when its first 5 records were damaged. If that was the newest sector, the next minute erased it, with every good record in it: up to 199 minutes | Only blank places end the search early. Good records behind damaged ones are found and kept. New tests cover every number of damaged records, a full and a wrapped log, power cuts and random damage | Ahnaf Shahriar (Simantic) found it |
+| The raw signal log made the same mistake: 4 damaged pages at the start of its newest block cost the other 60, about 15 minutes of raw signals | It looks at every page of the block | Looking for more of the same |
+| Rubbish in the memory has a right checksum once in 65,536 places, and could hide the old minutes | A record counts only in its own place | the same |
+| The search at the start did not feed the watchdog. With a memory full of rubbish, reading all of it takes 11 s and the watchdog allows 4 | It feeds the watchdog while it searches, so the band starts | the same |
+
+Still open: [failed reads at the start](docs/open-items.md#firmware).
+
 ## Phone app and pages, 28 December 2026
 
 | Before | Now | From |

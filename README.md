@@ -219,7 +219,7 @@ docs/               how it works, open items, comparison, build and test
 | Charging | Drawn, checked and simulated. The skin gets warm: about 41 °C in a normal room. Coils to be tuned on real ones |
 | Pulse, HRV, sleep code | Tested with made-up signals. Sleep stages with recordings from another watch: 63 of 100 minutes right |
 | Update over Bluetooth | Written. Signed, and the old firmware comes back if the new one fails. Tested on a computer, not yet over a radio |
-| Whole band on a computer | All firmware files together, from pairing to an update: 13 stories and 6 from the app pass |
+| Whole band on a computer | All firmware files together, from pairing to an update: 15 stories and 6 from the app pass |
 | Static and radio noise | Calculated. The band is quiet, and the skin electrodes take a 15 kV spark. Open: a spark onto the USB contact of the charger, and mains hum in the ECG |
 | First band | Not built |
 

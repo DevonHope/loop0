@@ -216,6 +216,35 @@ async def a_hang(w):
     return 'dark after a second, restarted after four, pairing and log kept, the phone sets the clock again'
 
 @case
+async def damaged_minutes(w):
+    """seven damaged minutes at the start of the log, then a restart: every other minute still reaches the phone, and the numbers go on"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0)
+    await w.world('skip', 1200)
+    async with loop0.Band(w.phone()) as b: before = {r.index: r.time for r in await b.sync()}
+    assert len(before) >= 19 and min(before) == 0, before
+    await w.world('spoil', 7); await w.world('hang', 100); w.put('t', b'skip 7'); await asyncio.sleep(1.0); assert w.restarts == ['processor watchdog'], w.restarts; w.waiting.clear()
+    await w.world('skip', 130)
+    async with loop0.Band(w.phone()) as c: after = {r.index: r.time for r in await c.sync()}
+    good = {i: t for i, t in before.items() if i >= 7}; lost = [i for i, t in good.items() if after.get(i) != t]; assert not lost, f'lost {len(lost)} of {len(good)} good minutes'
+    assert max(after) > max(before) and not set(range(7)) & set(after), sorted(after)
+    await healthy(w, dog=1, bond=1)
+    return f'{len(good)} good minutes behind 7 damaged ones, all on the phone after a restart'
+
+@case
+async def memory_full_of_rubbish(w):
+    """the search for the end of the log then takes 11 s, and the watchdog allows 4: the band must start all the same, with its minutes"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0)
+    await w.world('skip', 600)
+    async with loop0.Band(w.phone()) as b: before = {r.index: r.time for r in await b.sync()}
+    await w.world('rubbish'); await w.world('hang', 100); w.put('t', b'skip 7'); await asyncio.sleep(3.0); assert w.restarts == ['processor watchdog'], f'{len(w.restarts)} restarts'; w.waiting.clear()
+    await w.world('skip', 90); s = await healthy(w, dog=1, pak=0, bond=1)
+    async with loop0.Band(w.phone()) as c: after = {r.index: r.time for r in await c.sync()}
+    assert len(before) >= 9 and before.items() <= after.items() and len(before) < len(after) <= len(before) + 3, (before, after)
+    return f'one restart and no more, all {len(before)} minutes still there, new ones follow'
+
+@case
 async def charging(w):
     await w.world('wear', 1); await w.world('battery', 40); await w.world('skip', 60); await w.world('pack', 1); await w.world('skip', 2.5); s = await w.status(); quiet = s['charge_ma']; assert quiet <= 10 and not s['lamps'], 'the pack looks for metal in its first 2 s'
     await w.world('skip', 60); s = await w.status(); assert s['charge_ma'] == 50 and s['lamps'] and s['battery'] < 42, s; assert s['led_ma'] == 0, 'no pulse light on the pack'
