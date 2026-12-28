@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://certification.oshwa.org/in000109.html"><img src="docs/images/oshw-certification-mark-IN000109.svg" alt="OSHW certification mark, UID IN000109" width="180"></a>
+  <a href="https://certification.oshwa.org/in000109.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/oshw-certification-mark-IN000109-white.svg"><img src="docs/images/oshw-certification-mark-IN000109.svg" alt="OSHW certification mark, UID IN000109" width="180"></picture></a>
   <br><sub>Version E7B</sub>
 </p>
 
