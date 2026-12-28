@@ -159,6 +159,8 @@ One block per function, signals from left to right, and a note where a value nee
 | Charging coil | [PDF](hardware/charging-coil/schematic/Loop0_Charging_Coil_Schematic.pdf) | [PCB PDF, STEP](hardware/charging-coil/pcb) | [Gerbers](hardware/charging-coil/production) |
 | Charger pack | [PDF](hardware/charger-board/schematic/Loop0_Charger_Board_Schematic.pdf) | [PCB PDF, STEP](hardware/charger-board/pcb) | [Gerbers, BOM, positions](hardware/charger-board/production) |
 
+Zoom in on the [main board](https://ecadforge.app/?url=https%3A%2F%2Fgithub.com%2FHet-Bhavsar%2Floop0%2Fblob%2Fmain%2Fhardware%2Fmain-board%2Fpcb%2FLoop0_Main_Board.PcbDoc&view=pcb), [sensor board](https://ecadforge.app/?url=https%3A%2F%2Fgithub.com%2FHet-Bhavsar%2Floop0%2Fblob%2Fmain%2Fhardware%2Fsensor-board%2Fpcb%2FLoop0_Sensor_Board.PcbDoc&view=pcb) or [processor schematic](https://ecadforge.app/?url=https%3A%2F%2Fgithub.com%2FHet-Bhavsar%2Floop0%2Fblob%2Fmain%2Fhardware%2Fmain-board%2Fschematic%2FLoop0_Main_Board_3_Processor.SchDoc&view=schematic) in your browser with ECAD Forge.
+
 **Parts:** [every part with maker, part number and order code](hardware/parts-list.md). **Firmware:** [finished files to flash](firmware/ready-to-flash).
 
 All four boards are in **one EasyEDA Pro project**, [`Loop0.epro2`](hardware/easyeda/Loop0.epro2), each with its own schematic and layout. Import it in EasyEDA Pro (File → Import).
