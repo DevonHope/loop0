@@ -215,7 +215,7 @@ docs/               how it works, open items, comparison, build and test
 | Antenna | Simulated: about a quarter of the power leaves the worn band, 15 % when it is damp with sweat, about 8 % when it is very wet. To be tuned on a real one |
 | Firmware | Band and charger pack: tests pass on a PC against models of the chips, and both compile for their chips. Never run on one |
 | Phone app | Runs on a simulated iPhone, with the firmware on a computer, and on an Android emulator. Never tried with a band |
-| GreenPAK | Chip file and programmer written, tested in simulation. Not on a real chip |
+| GreenPAK | [Circuit, chip file and programmer](firmware/greenpak/README.md), tested in our simulation and in Renesas's own. Not on a real chip |
 | Charging | Drawn, checked and simulated. The skin gets warm: about 41 °C in a normal room. Coils to be tuned on real ones |
 | Pulse, HRV, sleep code | Tested with made-up signals. Sleep stages with recordings from another watch: 63 of 100 minutes right |
 | Update over Bluetooth | Written. Signed, and the old firmware comes back if the new one fails. Tested on a computer, not yet over a radio |

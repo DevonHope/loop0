@@ -64,6 +64,7 @@ The 120 mAh cell: 12 days likely, 8 at worst, by calculation from the datasheets
 | Double tap, with the maker's driver on a made-up motion chip | 404 bus faults tried |
 | The band's main loop on made-up hardware | 23 cases |
 | Charger pack | 4,212 |
+| GreenPAK circuit alone, from its 256 bytes, at three clocks | 77 |
 | GreenPAK chip file, and its programmer | 93 and 1,094 |
 
 The phone app adds 145 tests: every screen on five phone sizes, and the whole app against the band's firmware. The Dart SDK adds 40. The band firmware (174 KB of 1,952 KB)

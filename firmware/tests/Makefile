@@ -1,4 +1,4 @@
-.PHONY: all test sim afe nand tap charge app ble update health whole dsp
+.PHONY: all greenpak test sim afe nand tap charge app ble update health whole dsp
 # off, as on a Mac by default: on Linux it makes the storage test take many minutes
 export ASAN_OPTIONS=detect_stack_use_after_return=0
 # memory nobody set holds rubbish, not a lucky zero
@@ -44,6 +44,10 @@ app: test_app.c ../app/src/main.c ../app/src/app.h ../drivers/bq21061.c host_zep
 all: ble
 ble: test_ble.c ../app/src/ble.c ../app/src/app.h host_zephyr/bluetooth/fake_bt.h
 	$(CC) $(CF) -Ihost_zephyr/bluetooth -I../app/src $(PKI) test_ble.c -o test_ble && ./test_ble
+# The watchdog chip alone, from its real file, and every copy of that file. ./test_greenpak watchdog.vcd writes curves
+all: greenpak
+greenpak: test_greenpak.c whole/chip_gpak.c whole/gpak.h ../greenpak/loop0_greenpak_programmer/loop0_greenpak_image.h
+	$(CC) $(CF) test_greenpak.c whole/chip_gpak.c -lm -o test_greenpak && ./test_greenpak
 # New firmware: the band's rules, app/src/update.c
 all: update
 update: test_update.c ../app/src/update.c ../app/src/app.h host_zephyr/update/fake_mgmt.h

@@ -49,7 +49,7 @@ The only measurement so far is the [bench test](../README.md#bench-tests) of the
 | Update | MCUboot's own code, about 2,000 power cuts, one at every step | the band always starts |
 | Charger pack | 4,212 checks with the simulated coils and a model of both chips | pass |
 | The tests themselves | 15 faults put into the code on purpose | each one is found |
-| GreenPAK | 252 places where a wrong bit matters, 1,094 checks of the programmer | every wrong bit is noticed |
+| GreenPAK | [77 checks of the circuit](../firmware/greenpak/README.md#see-it-work-no-chip-needed) at three clocks, 252 places where a wrong bit matters, 1,094 checks of the programmer | every wrong bit is noticed |
 | Python, JavaScript, Dart | The same nights and ECGs through all three | same numbers |
 | Phone app | Every screen at several sizes, faults, lost links | pass |
 | Boards | Every connection, gap and hole read back from the Gerbers, and held against the makers' limits | pass |

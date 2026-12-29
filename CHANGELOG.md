@@ -1,5 +1,10 @@
 # What changed
 
+## GreenPAK: circuit, simulation and import file, 29 December 2026
+
+The watchdog chip has its own [page](firmware/greenpak/README.md): a drawing of the circuit inside it, a simulation that anybody can run (`make greenpak`) and look at as curves, and a list
+that Renesas's Go Configure can import. The chip file itself did not change. It was also simulated in Go Configure, and behaves the same there ([details](docs/greenpak.md#checked-in-renesass-own-software)).
+
 ## Firmware 0.13.0, app and kits, 29 December 2026
 
 New features from the community, and the repairs from a full audit of the firmware: core, sensors, storage, threads, radio and charger, each read line by line and attacked with faults.

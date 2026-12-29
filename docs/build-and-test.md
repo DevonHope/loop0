@@ -5,6 +5,7 @@
 ```bash
 cd firmware/tests && make                  # band: core, drivers, main loop, health code. Needs a C compiler
 python3 journey.py                         # there: the whole band, from pairing to a night of sleep
+make greenpak                              # there: the watchdog chip alone. ./test_greenpak watchdog.vcd writes its curves
 cd firmware/charger && make test           # charger pack
 python3 protocol/generate.py --check       # the protocol files match protocol.json. Needs dart, which comes with Flutter
 cd sdk/python && for t in test_*.py; do python3 $t; done    # after firmware/tests. test_scores.py and test_naps.py need Node.js
