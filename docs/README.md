@@ -16,4 +16,6 @@
 | [greenpak.md](greenpak.md) | The watchdog chip: its file, how to program and test it |
 | [testing.md](testing.md) | Everything that was tested, how, and what failed |
 | [build-and-test.md](build-and-test.md) | Run the tests, build the firmware, put a band together |
+| [build-in-canada.md](build-in-canada.md) | One band, built from Ontario: who makes what, the cost, the order of steps |
+| [check-report.md](check-report.md) | A check of every file in December 2026: what was wrong, what was repaired |
 | [images/](images) | Sketches and renders |

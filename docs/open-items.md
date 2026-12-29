@@ -15,8 +15,8 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 
 ## Before ordering boards
 
-1. **Main board, JLCPCB.** 8 layers, 0.8 mm, laser holes. Inside their published limits. Get a written yes to 0.25 mm pads on 0.1 mm laser holes and to the hole spans L1-L3, L5-L8 and L6-L8, and ask for the layer stack: layer 1 to 2 must be 0.07 to 0.10 mm.
-2. **Sensor board, PCBWay.** Rigid-flex, which JLCPCB does not make. Their order form stops at 0.10 mm tracks and their table allows 0.075; ours are 0.08. Get a written yes. The files cannot say which part bends: it is the tail, from the board edge to the plug, and only layers 2 and 3 run through it.
+1. **Main board, JLCPCB.** 8 layers, 0.8 mm, laser holes. Inside their published limits, except four pairs of holes of different nets that are 0.229 to 0.238 mm apart where [JLCPCB asks for 0.24](https://jlcpcb.com/help/article/hdi-pcb-capabilities-faq). Get a written yes to 0.25 mm pads on 0.1 mm laser holes and to the hole spans L1-L2, L1-L3, L3-L6 (buried), L6-L8 and L7-L8, and ask for the layer stack: layer 1 to 2 must be 0.07 to 0.10 mm.
+2. **Sensor board, PCBWay.** Rigid-flex, which JLCPCB does not make. Their order form stops at 0.10 mm tracks and their table allows 0.075; ours are 0.08. The vias, 0.15 mm in a 0.30 mm pad, have a 0.076 mm ring where [their rigid-flex page](https://www.pcbway.com/fpc-rigid-flex-pcb/rigid-flex-pcb.html) asks for 0.127. Get a written yes to both. The files cannot say which part bends: it is the tail, from the board edge to the plug, and only layers 2 and 3 run through it.
    The drill file from layer 1 to layer 2 holds marks at the plug that are not holes. Tell the maker.
 3. **Bare lands.** XL1, XG1 to XG3, XS1 to XS7, XS9 and XS10 on the front and 41 pads on the back of the main board stay empty.
 4. **Parts.** Every line of the BOMs has its maker and part number. The motor (VG0832013D) and the charger's battery (LP602040) are not sold by LCSC, so they have no order code.

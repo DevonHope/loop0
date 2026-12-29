@@ -15,6 +15,15 @@
 		(comment 4 "6")
 	)
 	(lib_symbols
+		(symbol "Loop0_Sensor_Board:PWR_FLAG" (power) (pin_numbers (hide yes)) (pin_names (offset 0) (hide yes)) (exclude_from_sim no) (in_bom yes) (on_board yes)
+			(property "Reference" "#FLG" (at 0 1.905 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Value" "PWR_FLAG" (at 0 3.81 0) (effects (font (size 1.27 1.27))))
+			(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Description" "Tells the rule check that this net is driven" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(symbol "PWR_FLAG_0_0" (pin power_out line (at 0 0 90) (length 0) (name "" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))))
+			(symbol "PWR_FLAG_0_1" (polyline (pts (xy 0 0) (xy 0 1.27) (xy -1.016 1.905) (xy 0 2.54) (xy 1.016 1.905) (xy 0 1.27)) (stroke (width 0) (type default)) (fill (type none)))))
+
 		(symbol "Loop0_Sensor_Board:C"
 			(pin_numbers
 				(hide yes)
@@ -5389,4 +5398,13 @@
 			)
 		)
 	)
+	(symbol (lib_id "Loop0_Sensor_Board:PWR_FLAG") (at 130.81 72.39 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no)
+		(uuid "a623c990-43f7-5ade-80ca-15a68797b61c")
+		(property "Reference" "#FLG004" (at 130.81 70.485 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "PWR_FLAG" (at 130.81 68.58 0) (effects (font (size 1 1)) (hide yes)))
+		(property "Footprint" "" (at 130.81 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 130.81 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 130.81 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "06d7e2f6-8409-5a69-bbab-1822720c734e"))
+		(instances (project "Loop0_Sensor_Board" (path "/1a3e274b-f34f-5c36-badc-333f3b29eea2/8910632c-9301-5bae-9158-9680c4fb11bc" (reference "#FLG004") (unit 1)))))
 )

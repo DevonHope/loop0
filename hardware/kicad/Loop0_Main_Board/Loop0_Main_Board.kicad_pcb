@@ -37214,6 +37214,14 @@
 		)
 	)
 	(segment
+		(start 64 73.1)
+		(end 64.3759 73.2368)
+		(width 0.15)
+		(layer "In4.Cu")
+		(net "VBUS")
+		(uuid "cd221172-56be-5916-9d88-3b220cee33d7")
+	)
+	(segment
 		(start 52.994999 70.325)
 		(end 52.699999 70.03)
 		(width 0.2)

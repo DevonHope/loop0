@@ -14,6 +14,8 @@ The original is one EasyEDA Pro project, [`easyeda/Loop0.epro2`](easyeda/Loop0.e
 
 Every part of every board, with maker, part number and order code: **[parts-list.md](parts-list.md)**.
 
+**To order boards use [`order/`](order)**: the same Gerbers with one repair on the main board, clean BOM and positions, and a buying list for Canada.
+
 Each board folder holds:
 
 | | |
@@ -34,7 +36,7 @@ Each board folder holds:
 ## Read before you talk to a board maker
 
 - **Sensor board, rigid-flex.** JLCPCB does not make rigid-flex, so it is drawn for PCBWay. Ask in writing about 0.08 mm tracks, copper 0.2 mm from the edge and holes 0.5 mm from the bend. Only the tail bends, from the board edge to the plug. Only layers 2 and 3 run through it. `Drill_PTH_Top_to_Inner1.DRL` holds marks that are not holes: leave that file out and open the cover over the plug's pads.
-- **Main board.** 0.8 mm, HDI, 0.35 mm ball pitch, 0.08 mm tracks. Holes in pads filled and capped. Ask JLCPCB in writing about 0.25 mm pads on 0.1 mm laser holes and the hole spans L1-L3, L5-L8 and L6-L8. Layer 1 to layer 2 must be 0.07 to 0.10 mm, or the antenna moves.
+- **Main board.** 0.8 mm, HDI, 0.35 mm ball pitch, 0.08 mm tracks. Holes in pads filled and capped. Ask JLCPCB in writing about 0.25 mm pads on 0.1 mm laser holes and the hole spans L1-L2, L1-L3, L3-L6 (buried), L6-L8 and L7-L8. Layer 1 to layer 2 must be 0.07 to 0.10 mm, or the antenna moves.
 - **Coil.** 1 oz copper, 0.2 mm thick, two tight folds in the tail.
 - **Charger.** Two grounds, PGND and GND, that meet only in R9. It measures the transmitter's current: do not join them.
 - **Tuning.** C11, C13 on the charger and C51 on the sensor board are calculated values. So are C18, L6 and C19 on the main board, for the antenna. Set them on the first real coils, with the pack on the band.
