@@ -20,7 +20,7 @@ Upstream at 7cf4328 (firmware 0.13.0), checked on a computer. **Nothing here rep
 | What | How |
 |---|---|
 | Firmware, charger firmware | All tests, and the 28 whole-band stories |
-| Python, JavaScript and Dart kits, phone app | All tests, `flutter analyze`, protocol files. The app's alarm and repair tests also in Toronto time |
+| Python, JavaScript and Dart kits, phone app | All kit tests, `flutter analyze`, protocol files. App: 141 pass, 3 are skipped, 1 failed on time only (`naps_test`, 200 days in 3.7 s where it allows 3, on a busy computer; alone it passes, three times of three). The alarm and repair tests also in Toronto time |
 | Files to flash | Checksums. Not rebuilt from source |
 | Firmware against the boards | Every pin the band's and the charger's firmware use is the pin the board connects |
 | Processor | All 131 balls against Ambiq's table, by script and by eye |
