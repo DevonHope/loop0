@@ -1,6 +1,6 @@
 # Check of all files, 28 December 2026
 
-Upstream at 7cf4328 (firmware 0.13.0), checked on a computer. **Nothing here replaces the measurements in [open-items.md](open-items.md).**
+Upstream at 7cf4328 (firmware 0.13.0), checked on a computer; the firmware again on 29 December at 2decccd (0.13.1). **Nothing here replaces the measurements in [open-items.md](open-items.md).**
 
 ## Found and repaired
 
@@ -15,11 +15,14 @@ Upstream at 7cf4328 (firmware 0.13.0), checked on a computer. **Nothing here rep
 | 16 "power pin not driven" errors | KiCad schematics | Power flags added |
 | No STL for the light windows and the lock's tab | `mechanical/pod/stl` | Added |
 
+## Missed here, found upstream
+**Firmware 0.13.0 passed every test in this check, and would have restarted for ever on a real band.** It also never drove the select wires of the light chip and the raw memory: no pulse. Both are repaired in 0.13.1. Passing tests on a computer is not proof that the band runs.
+
 ## Checked, no fault found
 
 | What | How |
 |---|---|
-| Firmware, charger firmware | All tests, and the 28 whole-band stories |
+| Firmware, charger firmware | All tests of 0.13.1: 48 whole-band stories, the watchdog chip (77 checks), the charger (4,212 checks) |
 | Python, JavaScript and Dart kits, phone app | All kit tests, `flutter analyze`, protocol files. App: 141 pass, 3 are skipped, 1 failed on time only (`naps_test`, 200 days in 3.7 s where it allows 3, on a busy computer; alone it passes, three times of three). The alarm and repair tests also in Toronto time |
 | Files to flash | Checksums. Not rebuilt from source |
 | Firmware against the boards | Every pin the band's and the charger's firmware use is the pin the board connects |

@@ -1,0 +1,22 @@
+Group,What,Qty,Part,Where,Low CAD,High CAD,Where the price comes from,Watch out
+Boards,"Main board, bare",5,hardware/order/main,PCBWay https://www.pcbway.com,1577,2438,"Estimate. Calculator: USD 829, but only for 1+N+1; ours is 2+4+2",PCBWay must quote it by hand
+Boards,"Sensor board, bare",5,hardware/order/sensor,PCBWay https://www.pcbway.com,574,1291,Estimate. The calculator gives no price for rigid-flex; a plain 4-layer flex is USD 370,Our via rings are thinner than their limit
+Boards,"Coil, bare",5,hardware/order/coil,PCBWay https://www.pcbway.com,161,161,Calculator,JLCPCB: USD 25
+Boards,"Charger board, bare",5,hardware/order/charger,PCBWay https://www.pcbway.com,89,89,Calculator,
+Boards,"Assembly, main",2 to 5,"94 parts, both sides",PCBWay https://www.pcbway.com,139,430,"Low: calculator. High: estimate, with X-ray and panel",
+Boards,"Assembly, sensor",2 to 5,"50 parts, both sides",PCBWay https://www.pcbway.com,126,430,Low: calculator. High: estimate for flex,
+Boards,"Assembly, charger",2 to 5,79 parts,PCBWay https://www.pcbway.com,42,126,"Calculator, and its regular price",
+Boards,Parts on the three boards,2 to 5 sets,the three _BOM.csv,PCBWay buys them,426,1205,LCSC and DigiKey prices of 28 and 29 Dec. Low: 2 sets + 15 %. High: 5 sets + 50 %,"Processor 23 CAD and light chip 32 CAD each, from DigiKey"
+Boards,Courier to Canada,1,DHL,PCBWay https://www.pcbway.com,42,100,Low: calculator. High: two parcels,
+Printed at home,Resin and filament used,about 50 g,all printable .stl,"ELEGOO Canada: ABS-like resin 22.99 a kg, tough resin 39.99, PETG 18.99",3,8,"Parts are 10.3 cm3, about 12 g; the rest is supports and failed prints","A full bottle of black and one of clear: about 65 with shipping, if you have none"
+Bought,"Cell of the band, 402020",3,100 mAh (YDL) or 120 mAh,"YDL https://ydlbattery.com/products/3-7v-100mah-402020-lithium-polymer-ion-battery , USD 2.13",9,24,Search result,At most 22.5 mm with its protection board. Ask for UN 38.3 and IEC 62133
+Bought,"Cell of the pack, 602040",2,"450 mAh, with protection board","YDL https://ydlbattery.com/products/602040-450mah-lipo-battery , USD 3.50",10,10,Search result,Check the polarity of the wires
+Bought,Freight of the cells,1,,"YDL, 20 to 30 business days",25,65,Guess,Loose cells may not go by ordinary post
+Bought,Motor M1 and thermistor RT1,2 of each,"VG0832013D, MF51E103F3950","DigiKey Canada 5.60 and 2.03, with shipping",23,24,Page read; shipping estimated,"LCSC has no VG0832013D left. LD0832AA-0099F there is alike, not checked"
+Bought,"Ferrite, 0.14 and 0.5 mm",1 of each,Wurth 3641014 and 364105,"Newark Canada 26AH0744, 26AH0747",26,46,Distributor price; high with shipping,AliExpress sheets from 3 USD do not state their loss at 13.56 MHz: a poor one stops the charging
+Bought,Metal parts,1,"lock, band_plate, antenna_strip, skin_electrode, finger_contact","Low: sheets from AliExpress (301, 316, C5191), cut and bent by hand. High: a photo-etching firm",45,290,Low: search results with a guess for shipping. High: guess,"JLCCNC starts at 0.5 mm, PCBWay at 10 x 10 mm: no use here. Ask for full hard 301, the lock springs"
+Bought,Screws,1 bag of each,"M1.2 x 4 and M1.6 x 4, stainless",AliExpress,12,25,Estimate from search results,M1.2: the lowest head
+Bought,"Band, UV resin, soft pads, silicone glue",1,25 mm nylon band; clear resin and a trace of white; silicone sheet; Sil-Poxy,AliExpress; Sil-Poxy from Fibertek Canada 20.95,45,75,Search results,Industrial silicone such as K-705 is not for skin
+Tools,SEGGER J-Link EDU Mini V2,1,,"SEGGER https://shop-us.segger.com/product/j-link-edu-mini-8-08-91/ , USD 76",124,144,Page read; shipping estimated,"No clone. A Raspberry Pi probe works at 3.3 V, the board at 1.8 V"
+Tools,"WCH-LinkE, ESP32 (classic), 1.8 V level shifter",1 of each,,AliExpress; WCH has its own store there,20,35,Search results,
+Tools,Bench supply with current limit,1,FNIRSI DPS-150 or like it,AliExpress or fnirsi.com,65,105,Search results,Any supply that holds 50 mA

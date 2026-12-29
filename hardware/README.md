@@ -14,7 +14,7 @@ The original is one EasyEDA Pro project, [`easyeda/Loop0.epro2`](easyeda/Loop0.e
 
 Every part of every board, with maker, part number and order code: **[parts-list.md](parts-list.md)**.
 
-**To order boards use [`order/`](order)**: the same Gerbers with one repair on the main board, clean BOM and positions, and a buying list for Canada.
+**To order boards use [`order/`](order)**: the same Gerbers with one repair on the main board, clean BOM and positions, and what one band costs.
 
 Each board folder holds:
 

@@ -16,7 +16,7 @@ Made by [`make.py`](make.py) from the designer's own Gerbers in `../*/production
 | `coil/` | 2-layer flex, 0.2 mm, 1 oz | none |
 | `charger/` | 4 layers, 1.0 mm | 78 on top, 1 below |
 
-- [`buy-in-canada.csv`](buy-in-canada.csv): everything else, with shop, price and stock seen on 28 December 2026.
+- [`costs.csv`](costs.csv): what one band costs, line by line, with the shop of everything else.
 - [`questions.md`](questions.md): what to ask the board makers. **Get the answers in writing before you pay.**
 - "Also accepted" in the BOM is the same chip on another reel size.
 - The positions follow our own footprints. Check every diode, LED and chip in the maker's preview.
@@ -32,4 +32,4 @@ Made by [`make.py`](make.py) from the designer's own Gerbers in `../*/production
 | L7-L8 laser | 0.10 / 0.25 | 79 |
 | L1-L8 through | 0.15 / 0.30 | 63 |
 
-"2-step" (2+4+2) in JLCPCB's form. Holes in pads filled and capped.
+Build-up 2+4+2. Holes in pads filled and capped.
