@@ -55,7 +55,7 @@ int main(void) {
                 CHECK(adpd4100_init(&d) == 0, "start with clocks %.2f %.2f", lf, hf);
                 CHECK(fabs(trim32() / 32e6 - 1) < .003, "32 MHz clock off by %.2f%%", 100 * (trim32() / 32e6 - 1));
                 adpd4100_run(&d, two ? ADPD4100_PPG_ECG : ADPD4100_PPG);
-                double hz = c.lf / ((uint32_t)c.r[0x0E] << 16 | c.r[0x0D]), want = two ? 250 : 25;
+                double hz = c.lf / ((uint32_t)c.r[0x0E] << 16 | c.r[0x0D]), want = two ? 250 : 25 / ADPD4100_SLOWER;
                 CHECK(fabs(hz / want - 1) < 3e-4, "%.3f Hz, wanted %.0f", hz, want);
             }
     /* light: rate, level control, cap */
@@ -206,6 +206,49 @@ int main(void) {
     adpd4100_run(&d, ADPD4100_STOP);
     nap(0, 200);
     CHECK(adpd4100_contact(&d) >= 0 && !(c.r[0x10] & 1), "the touch test works from rest and leaves it resting");
+    /* one transfer fails, any of them, at any change of what runs: a moment later the chip does what was asked last, and nothing else shines */
+    static const adpd4100_mode_t way[][2] = {{ADPD4100_PPG_SPO2, ADPD4100_PPG}, {ADPD4100_PPG_ECG, ADPD4100_PPG}, {ADPD4100_STOP, ADPD4100_PPG}, {ADPD4100_PPG, ADPD4100_PPG_ECG}, {ADPD4100_PPG, ADPD4100_PPG_SPO2}};
+    for (int w = 0; w < 5; w++) {
+        for (int k = 1, hit = 1; hit; k++) {
+            fresh();
+            adpd4100_init(&d);
+            if (adpd4100_run(&d, way[w][0])) /* E5 has no blood oxygen */
+                break;
+            nap(0, 200);
+            c.fail_in = k;
+            int e = adpd4100_run(&d, way[w][1]);
+            hit = c.fail_in == 0;
+            if (e == ADPD4100_NONE)
+                break;
+            c.fail_in = 0;
+            CHECK(hit == (e != 0), "a lost transfer is reported");
+            int n = 0, told = 0;
+            for (int i = 0; i < 25; i++) {
+                nap(0, 40);
+                told += adpd4100_poll(&d) != 0;
+                n += adpd4100_ppg(&d, &g) == 0;
+            }
+            memset(c.ma_slot, 0, sizeof c.ma_slot);
+            nap(0, 100);
+            CHECK(d.mode == way[w][1] && (c.r[0x10] & 1) && n >= 15 && told <= 1 + (way[w][1] == ADPD4100_PPG_ECG), "case %d, transfer %d: mode %d, %d samples, %d errors", w, k, d.mode, n, told);
+            CHECK((c.ma_slot[1][1] > 0) == (way[w][1] == ADPD4100_PPG_SPO2) && (c.r[0x10] >> 8 > 0) == (way[w][1] != ADPD4100_PPG), "case %d, transfer %d: wrong light, mode %x", w, k, c.r[0x10]);
+        }
+    }
+    /* the electrodes jump apart in the middle of a recording: the samples that costs are reported */
+    fresh();
+    adpd4100_init(&d);
+    adpd4100_run(&d, ADPD4100_PPG_ECG);
+    int lost = 0;
+    for (int i = 0; i < 25 * 6; i++) {
+        nap(0, 40);
+        if (i == 75)
+            c.dc = .08;
+        int e = adpd4100_poll(&d);
+        lost += e == ADPD4100_LOST;
+        CHECK(!e || e == ADPD4100_LOST, "poll %d", e);
+        adpd4100_ecg_uv(&d, uv, 128);
+    }
+    CHECK(lost == 1 && d.ecg_high, "a restart inside a recording is reported: %d", lost);
     CHECK(!c.bad_frames && !c.late_writes, "%d bad frames, %d settings changed while running", c.bad_frames, c.late_writes);
     printf("%d checks, %d failed\n", all, bad);
     return bad != 0;

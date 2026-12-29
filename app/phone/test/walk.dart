@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop0_app/main.dart';
@@ -110,6 +110,12 @@ void everyScreen(String name, Size size, EdgeInsets inset, [double text = 1]) {
     for (final (i, s) in ['Ready', 'Effort', 'Steps', 'Sleep'].indexed) {
       await tap(t, find.text(s));
       await picture(t, '$n-${i + 2}');
+      if (s == 'Sleep') {
+        await tap(t, find.text('Wake me with a buzz'));
+        await picture(t, '$n-alarms');
+        await tap(t, find.bySemanticsLabel('Close'));
+        await wait(t, 600); // until the screen above has gone, with its own Close
+      }
       await tap(t, find.bySemanticsLabel('Close'));
     }
     for (final (i, s) in ['Body', 'ECG', 'Band'].indexed) {

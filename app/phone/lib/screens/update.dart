@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../model/app_model.dart';
 import '../model/update_model.dart';
@@ -32,7 +32,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
         'This takes a few minutes. Keep the app open and the band near your phone. The band goes on measuring.',
       ),
       UpdateStep.restarting => ('The band is restarting', 'Its lights stay off for up to a minute while it changes its software. Keep it near your phone.'),
-      UpdateStep.checking => ('Checking the new version', 'The band runs it on trial for half a minute, then keeps it. Keep it near your phone.'),
+      UpdateStep.checking => ('Checking the new version', 'The band runs it on trial for about three minutes, then keeps it. Keep the app open and the band near your phone.'),
       UpdateStep.done || UpdateStep.back || UpdateStep.problem => (u.title, u.text),
       UpdateStep.idle => switch (u.offer) {
         UpdateOffer.noFile => ('No update in this app', 'New software for the band comes with a new version of this app.'),
@@ -41,7 +41,7 @@ class _UpdateScreenState extends State<UpdateScreen> {
         UpdateOffer.current => ('Your band is up to date', '${now}This app brings version ${f?.version}.'),
         UpdateOffer.trial => (
           'Version ${f?.version} is on trial',
-          'The band runs it but has not kept it yet. That takes about half a minute near your phone. If the band does not keep it, it goes back to the old version at its next start.',
+          'The band runs it but has not kept it yet. That takes about three minutes near your phone. If the band does not keep it, it goes back to the old version at its next start.',
         ),
         UpdateOffer.ready => (
           'Version ${f?.version} is ready',

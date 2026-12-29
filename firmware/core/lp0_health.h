@@ -38,6 +38,7 @@ typedef struct {
 } lp0_hrv_t;
 #define LP0_HRV_MAX_BPM 150 /* above this the variability is only a few ms and the beat finder begins to miss */
 #define LP0_HRV_GOOD_PCT 80 /* share of the beat intervals that must survive the filters */
+#define LP0_HRV_ODD 5.2f    /* a change this many times the usual one can be a mistimed beat. 3.5 standard deviations */
 void lp0_hrv_restart(lp0_hrv_t *h); /* after lost samples: a gap would count as a long beat */
 /* One light sample at 25 Hz; still = false while the wrist moves; rate = the pulse from lp0_ppg, 0 if not clear. True once a minute, when the results are new. */
 bool lp0_hrv_push(lp0_hrv_t *h, float light, bool still, float rate);
@@ -49,12 +50,16 @@ bool lp0_hrv_push(lp0_hrv_t *h, float light, bool still, float rate);
 #define LP0_SLEEP_DEG 5.0f
 #define LP0_SLEEP_EPOCHS 60 /* 5 minutes of 5 s */
 #define LP0_SLEEP_PULSE_S 300 /* no pulse for this long: the band is not on an arm */
+#define LP0_SLEEP_SHAKE_G 0.06f /* shaken this hard on average, */
+#define LP0_SLEEP_SHAKES 6      /* for so many steps of 5 s in a row: awake, however still the arm's angle. A cyclist, a hand on a rail */
 typedef struct {
     float sum[3], enmo_sum;
     int n;
     float angle, enmo; /* of the last 5 s: degrees, and movement above gravity in g */
     bool have;
     int still;         /* 5 s steps without a turn */
+    float mag, shake;  /* size of the acceleration, slowly followed; how far it strays from that, added up over 5 s */
+    int shaken;        /* 5 s steps of shaking in a row */
     uint32_t pulse_ago; /* samples since the last clear pulse */
     bool asleep;       /* true from the 5th still minute on. The 5 minutes before belong to it as well */
 } lp0_sleep_t;

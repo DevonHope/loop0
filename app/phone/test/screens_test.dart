@@ -58,8 +58,24 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Steps, Goal 1\\d,\\d{3}, ')), findsOneWidget);
     await tap(t, find.text('Sleep'));
     await tap(t, find.text('Wake me with a buzz'));
-    await picture(t, '4b-alarm');
+    expect(find.text('None is on'), findsOneWidget);
+    await tap(t, find.text('Add an alarm'));
+    await picture(t, '4d-alarm-time');
     await tap(t, find.text('Done'));
+    expect(find.text('Next one Thursday 24 December, 06:45'), findsOneWidget);
+    await tap(t, find.bySemanticsLabel('Saturday, alarm at 06:45'));
+    await tap(t, find.bySemanticsLabel('Sunday, alarm at 06:45'));
+    await tap(t, find.text('Add an alarm'));
+    await t.drag(find.text('06').last, const Offset(0, -88));
+    await wait(t, 700);
+    await tap(t, find.text('Done'));
+    for (final d in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']) {
+      await tap(t, find.bySemanticsLabel('$d, alarm at 08:45'));
+    }
+    expect(find.text('Saturday and Sunday'), findsOneWidget);
+    await picture(t, '4b-alarm');
+    await tap(t, find.bySemanticsLabel('Close'));
+    await wait(t, 600); // until the screen above has gone, with its own Close
     expect((model(t).alarmOn, model(t).alarmOnBand), (true, true));
     await picture(t, '4-sleep');
     expect(find.text('Sleep stages, estimated'), findsOneWidget);

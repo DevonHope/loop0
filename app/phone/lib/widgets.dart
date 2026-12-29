@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoPicker, FixedExtentScrollController;
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker, FixedExtentScrollController;
+import 'package:material_ui/material_ui.dart';
 
 import 'theme.dart';
 
@@ -599,8 +599,8 @@ class CheckBoxMark extends StatelessWidget {
   );
 }
 
-/// Asks before something that cannot be undone.
-Future<bool> confirm(BuildContext context, {required String title, required String text, required String yes}) async =>
+/// Asks before something that cannot be undone, or that takes the band away for a while.
+Future<bool> confirm(BuildContext context, {required String title, required String text, required String yes, String no = 'Keep it'}) async =>
     await sheet<bool>(
       context,
       (c) => Column(
@@ -613,7 +613,7 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
           const SizedBox(height: 24),
           BigButton(yes, onTap: () => Navigator.of(c).pop(true)),
           const SizedBox(height: 10),
-          BigButton('Keep it', kind: ButtonKind.second, onTap: () => Navigator.of(c).pop(false)),
+          BigButton(no, kind: ButtonKind.second, onTap: () => Navigator.of(c).pop(false)),
         ],
       ),
     ) ??
@@ -622,6 +622,7 @@ Future<bool> confirm(BuildContext context, {required String title, required Stri
 Future<T?> sheet<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
   context: context,
   backgroundColor: Tone.ground,
+  barrierColor: Colors.black54, // material_ui's own is lighter
   isScrollControlled: true,
   constraints: const BoxConstraints(maxWidth: Gap.widest),
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),

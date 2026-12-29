@@ -24,6 +24,8 @@ class Cmd:
     ALARM=15
     SPO2_START=16
     SPO2_STOP=17
+    ALARMS=18
+    RESTART=19
 
 class Evt:
     VITALS=32
@@ -83,4 +85,4 @@ class Flag:
     NOT_CHARGING=32
     ASLEEP=64
 
-STRUCTS={'INFO': ('<BBBBBIII', ['protocol', 'fw_major', 'fw_minor', 'flags', 'battery_pct', 'uptime_s', 'log_count', 'time']), 'VITALS': ('<IHHhIBBB', ['time', 'hr_x10', 'rmssd_ms', 'temp_c100', 'steps', 'confidence', 'battery_pct', 'flags']), 'LOG_RECORD': ('<IIHHhHBB', ['index', 'time', 'hr_x10', 'rmssd_ms', 'temp_c100', 'steps', 'confidence', 'flags']), 'MOTION_EVENT': ('<Ihhh', ['uptime_ms', 'x', 'y', 'z']), 'HRV_EVENT': ('<IHHHBBB', ['time', 'hr_x10', 'rmssd_x10', 'sdnn_x10', 'pnn50', 'beats', 'good_pct']), 'SPO2_EVENT': ('<IHHHBB', ['time', 'spo2_x10', 'ratio_x1000', 'perfusion_x1000', 'state', 'progress_pct']), 'RAW_INFO': ('<IIIHB', ['first', 'next', 'lost', 'bad_blocks', 'state']), 'RAW_PAGE': ('<IIIIIHHHH', ['magic', 'seq', 'time', 'uptime_ms', 'crc32', 'used', 'flags', 'spare', 'crc16'])}
+STRUCTS={'INFO': ('<BBBBBIII', ['protocol', 'fw_major', 'fw_minor', 'flags', 'battery_pct', 'uptime_s', 'log_count', 'time']), 'VITALS': ('<IHHhIBBB', ['time', 'hr_x10', 'rmssd_ms', 'temp_c100', 'steps', 'confidence', 'battery_pct', 'flags']), 'LOG_RECORD': ('<IIHHhHBB', ['index', 'time', 'hr_x10', 'rmssd_ms', 'temp_c100', 'steps', 'confidence', 'flags']), 'MOTION_EVENT': ('<Ihhh', ['uptime_ms', 'x', 'y', 'z']), 'HRV_EVENT': ('<IHHHBBB', ['time', 'hr_x10', 'rmssd_x10', 'sdnn_x10', 'pnn50', 'beats', 'good_pct']), 'SPO2_EVENT': ('<IHHHBB', ['time', 'spo2_x10', 'ratio_x1000', 'perfusion_x1000', 'state', 'progress_pct']), 'ALARM_ENTRY': ('<HBB', ['minute', 'days', 'effect']), 'ALARMS_INFO': ('<IBB', ['next', 'rings', 'count']), 'RAW_INFO': ('<IIIHB', ['first', 'next', 'lost', 'bad_blocks', 'state']), 'RAW_PAGE': ('<IIIIIHHHH', ['magic', 'seq', 'time', 'uptime_ms', 'crc32', 'used', 'flags', 'spare', 'crc16'])}

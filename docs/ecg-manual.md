@@ -49,7 +49,7 @@ Each heartbeat makes a voltage of about a thousandth of a volt across the body. 
 4. **Large offsets.** Skin and metal act like a weak battery. Up to about 30 mV the fine setting is used. Above that the band switches to a coarser one, good to about 450 mV, and the trace gets rougher.
 5. **Cleaning.** The firmware removes drift slower than 0.5 Hz. That can also bend the slow parts of the wave, so do not judge the level between beats. The band leaves mains hum in, and the app takes it out, see below.
 6. **Touch.** Contact E2 sends a small test signal through two capacitors in a row. The band compares what returns through E1 and the finger pad with the untouched level it learned while charging.
-7. **Out.** Samples go to the phone over Bluetooth, and a copy stays in the band's flash memory.
+7. **Out.** Samples go to the phone over Bluetooth, and a copy stays in the band's flash memory. If samples are lost on the way, the trace shows a hole of the right length, so the time between beats stays true.
 
 **Mains hum.** The app measures the hum between the beats and takes away that wave. It handles 50 and 60 Hz. If it finds no clear hum, it changes nothing. The saved file always keeps the signal as the band sent it, and the PDF says when hum was taken out.
 
@@ -64,7 +64,7 @@ Each heartbeat makes a voltage of about a thousandth of a volt across the body. 
 | State | event 38 `ECG_STATE`: 1 recording, 2 finished, 3 finger lifted, 4 no finger, 5 charger |
 | Refused with | `REFUSED_CHARGING`, `FRAME_ON_SKIN`, `NO_SENSOR`, `BUSY` |
 | CSV | `seconds,microvolts,microvolts_without_hum,wrist`: as the band sent it, cleaned, and `left`, `right` or empty. Both signals are wrist minus finger: for `right`, change the sign to get lead I |
-| Hum filter | `remove_hum()` in Python, `removeHum()` in Dart. Not in the JavaScript SDK |
+| Hum filter | `remove_hum()` in Python, `removeHum()` in Dart and in JavaScript (`sdk/js/ecg.js`) |
 
 ```python
 async for block in band.ecg(30):      # microvolts, 32 at a time
@@ -90,7 +90,7 @@ Use an ECG simulator (a box that makes a test heartbeat), the band's own battery
 | Simulated or tested on made-up signals | Result |
 |---|---|
 | Beat height through dry skin (500 kΩ contact) | 94 % of the true height; 84 % at 2 MΩ |
-| Heart rate from 45 to 180 beats a minute | at most 0.71 beats a minute off |
+| Heart rate from 45 to 180 beats a minute | at most 0.36 beats a minute off |
 | 50 Hz hum in one assumed room | about 260 µV on a beat of 1000 µV before the filter |
 | Hum left after the filter, 48 cases: 45 to 180 beats a minute, 49.6 to 60 Hz, 20 to 400 µV | at most 7 % |
 | Real noise, real skin, comparison with a clinical ECG | **not measured** |

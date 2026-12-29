@@ -64,31 +64,35 @@ class _BleLink implements BandLink {
   final String id;
   StreamSubscription<Uint8List>? _frames;
   StreamSubscription<bool>? _state;
-  bool _linked = false;
+  void Function()? _gone;
+  bool _linked = false, _updates = false;
 
   /// what one write holds; 20 until the phone and the band have agreed on more
   int _packet = 20;
   late final _BleUpdate _update = _BleUpdate(this);
 
   @override
-  UpdateLink get update => _update;
+  UpdateLink? get update => _updates ? _update : null;
 
   @override
   Future<void> link() async {
     if (_linked) return;
     await UniversalBle.connect(id, timeout: const Duration(seconds: 30));
     _linked = true;
+    // from here on, not only once it is open: the band lets go of a phone that waits too long before it pairs
+    await _state?.cancel();
+    _state = UniversalBle.connectionStream(id).listen((on) {
+      if (on) return;
+      _linked = false;
+      _gone?.call();
+    });
   }
 
   @override
   Future<void> open(void Function(Uint8List) onFrame, void Function() onClose) async {
-    await link();
-    _state = UniversalBle.connectionStream(id).listen((on) {
-      if (on) return;
-      _linked = false;
-      onClose();
-    });
-    await UniversalBle.discoverServices(id);
+    await link(); // again, if the band has let go meanwhile
+    _gone = onClose;
+    _updates = _BleUpdate.isIn(await UniversalBle.discoverServices(id));
     // our longest frame is 241 bytes; Android starts at 20. An iPhone picks the size itself and the band adapts.
     try {
       _packet = (await UniversalBle.requestMtu(id, 247) - 3).clamp(20, 244);
@@ -106,6 +110,7 @@ class _BleLink implements BandLink {
 
   @override
   Future<void> close() async {
+    _gone = null;
     await _frames?.cancel();
     await _state?.cancel();
     await _update.close();
@@ -120,13 +125,14 @@ class _BleUpdate implements UpdateLink {
   final _BleLink link;
   StreamSubscription<Uint8List>? _data;
 
+  static bool isIn(List<BleService> all) => all.any((s) => BleUuidParser.compareStrings(s.uuid, uuidSmpService));
+
   @override
   int get packet => link._packet;
 
   @override
   Future<void> open(void Function(Uint8List bytes) onData) async {
-    final all = await UniversalBle.discoverServices(link.id);
-    if (!all.any((s) => BleUuidParser.compareStrings(s.uuid, uuidSmpService))) throw const UpdateError('NOT_SUPPORTED');
+    if (!isIn(await UniversalBle.discoverServices(link.id))) throw const UpdateError('NOT_SUPPORTED');
     await _data?.cancel();
     _data = UniversalBle.characteristicValueStream(link.id, uuidSmp).listen(onData);
     await UniversalBle.subscribeNotifications(link.id, uuidSmpService, uuidSmp, timeout: const Duration(seconds: 30));

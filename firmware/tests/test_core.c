@@ -1,5 +1,6 @@
 #include "sim.h"
 #include <stdio.h>
+#include <time.h>
 static int bad, all;
 #define CHECK(c, ...)                                                                                        \
     do {                                                                                                     \
@@ -20,6 +21,11 @@ static void s_send(lp0_dev_t *d, const uint8_t *f, size_t n) {
     frames++;
     memcpy(rx, f, n);
     rxn = n;
+}
+static int restarts;
+static int s_r(lp0_dev_t *d) { /* yes, then no */
+    (void)d;
+    return restarts++;
 }
 static int s_h(lp0_dev_t *d, uint8_t e) {
     (void)d;
@@ -156,6 +162,620 @@ static void worn_test(void) {
         CHECK(stays, "a pulse that comes in the last seconds of a look is not cut off");
         if (t0)
             break;
+    }
+}
+/* The search for the end of the log after a restart. A damaged record must never hide the good ones behind it: the next
+ * minute would erase their sector. Record i holds the time 1000 + 60 i, so every record can be told from every other */
+static uint32_t reads, blank_size;
+static int counted_read(uint32_t a, void *b, size_t n) { return reads++, f_read(a, b, n); }
+static int blank_read(uint32_t a, void *b, size_t n) { return reads++, a + n > blank_size ? -1 : (memset(b, 0xFF, n), 0); }
+static uint32_t shaky_from, shaky_n;
+static int shaky_read(uint32_t a, void *b, size_t n) { return reads++ - shaky_from < shaky_n ? -1 : f_read(a, b, n); }
+static int no_write(uint32_t a, const void *b, size_t n) { return (void)a, (void)b, (void)n, 0; } /* this chip never says that a write failed */
+static uint8_t *at(const lp0_log_t *l, uint32_t i) { return fl + i % l->slots / l->per * 4096 + i % l->slots % l->per * LP0_REC; }
+static void log_fill(lp0_log_t *l, uint32_t count) { /* a new flash with this many records written to it */
+    memset(fl, 0xFF, FSIZE);
+    CHECK(!lp0_log_open(l, &FLASH) && !l->next, "new flash");
+    while (l->next < count) {
+        lp0_log_record_t r = {.time = 1000 + l->next * 60, .hr_x10 = 600};
+        if (lp0_log_add(l, &r))
+            break;
+    }
+    CHECK(l->next == count, "filled with %u of %u", l->next, count);
+}
+static bool log_good(lp0_log_t *l, uint32_t i) {
+    lp0_log_record_t g;
+    return !lp0_log_get(l, i, &g) && g.index == i && g.time == 1000 + i * 60;
+}
+/* Restart, then write the next minute, as the band does. was = the log before the restart. Every record that could be read then
+ * must still be there, but for the oldest sector when a new one is begun. Returns how many good records were lost */
+static uint32_t log_restart(lp0_log_t *was, lp0_log_t *l, uint32_t want_next) {
+    static uint8_t ok[FSIZE / LP0_REC];
+    uint32_t lost = 0;
+    for (uint32_t i = was->first; i < was->next; i++)
+        ok[i - was->first] = log_good(was, i);
+    CHECK(!lp0_log_open(l, &FLASH), "open");
+    CHECK(l->next == want_next, "goes on at %u, wanted %u", l->next, want_next);
+    lp0_log_record_t r = {.time = 1000 + l->next * 60, .hr_x10 = 600};
+    CHECK(!lp0_log_add(l, &r) && log_good(l, l->next - 1), "the next minute");
+    for (uint32_t i = was->first; i < was->next; i++)
+        lost += ok[i - was->first] && !log_good(l, i) && i + l->slots >= l->next / l->per * l->per + l->per;
+    return lost;
+}
+static void log_scan_test(void) {
+    lp0_log_t l, q;
+    log_fill(&l, 0);
+    const uint32_t per = l.per, ring = l.slots;
+    /* the sector in use starts here: the only one, after two full ones, after the log has gone round twice */
+    const uint32_t start[3] = {0, 2 * per, 2 * ring + 3 * per};
+    for (int w = 0; w < 3; w++) {
+        const uint32_t s = start[w];
+        for (uint32_t k = 4; k <= 5; k++) { /* k damaged ones, then a single good one */
+            log_fill(&l, s + k + 1);
+            for (uint32_t i = 0; i < k; i++)
+                at(&l, s + i)[10] ^= 1;
+            CHECK(log_restart(&l, &q, s + k + 1) == 0 && log_good(&q, s + k), "%u damaged, then a good one, sector at %u", k, s);
+        }
+        log_fill(&l, s + per); /* all but the last one of the sector */
+        for (uint32_t i = 0; i + 1 < per; i++)
+            at(&l, s + i)[10] ^= 1;
+        CHECK(log_restart(&l, &q, s + per) == 0 && log_good(&q, s + per - 1), "only the last of the sector is good, sector at %u", s);
+        /* every count of damaged ones in front, and three kinds of damage */
+        uint32_t lost = 0;
+        for (uint32_t k = 0; k < per; k += k < 12 ? 1 : 13)
+            for (int kind = 0; kind < 3; kind++) {
+                log_fill(&l, s + (k + 9 < per ? k + 9 : per));
+                for (uint32_t i = 0; i < k; i++)
+                    if (kind == 0)
+                        at(&l, s + i)[i % LP0_REC] ^= 1 << i % 8; /* one bit */
+                    else if (kind == 1)
+                        memset(at(&l, s + i), 0, LP0_REC); /* all zeros */
+                    else
+                        memset(at(&l, s + i) + 1 + i % 18, 0xFF, LP0_REC - 1 - i % 18); /* cut off */
+                lost += log_restart(&l, &q, l.next);
+            }
+        CHECK(!lost, "%u good records lost behind damaged ones, sector at %u", lost, s);
+    }
+    /* older records and the numbers go on, also for the restart after this one */
+    log_fill(&l, 2 * ring + 3 * per + 40);
+    for (uint32_t i = 0; i < 5; i++)
+        at(&l, 2 * ring + 3 * per + i)[4] ^= 0x10;
+    CHECK(log_restart(&l, &q, l.next) == 0 && q.first == l.first, "after going round: first %u, wanted %u", q.first, l.first);
+    CHECK(log_good(&q, q.first) && log_good(&q, 2 * ring + 3 * per - 1), "the older sectors");
+    for (int i = 0; i < 300; i++) {
+        lp0_log_record_t r = {.time = 1000 + q.next * 60};
+        CHECK(!lp0_log_add(&q, &r) && log_good(&q, q.next - 1), "and on");
+    }
+    CHECK(!lp0_log_open(&l, &FLASH) && l.next == q.next && l.first == q.first, "the restart after that");
+    /* nothing good in the newest sector: it is used again from its start, and nothing older is lost */
+    log_fill(&l, 2 * per + 30);
+    for (uint32_t i = 0; i < 30; i++)
+        at(&l, 2 * per + i)[0] ^= 1;
+    CHECK(log_restart(&l, &q, 2 * per) == 0, "a sector with nothing good in it");
+    /* random damage, a random number of records, restart after restart */
+    uint32_t lost = 0, spoiled = 0;
+    for (int round = 0; round < 400; round++) {
+        uint32_t n = (uint32_t)((rnd() + 1) * 1.4f * ring), end = 0;
+        log_fill(&l, n);
+        float share = (rnd() + 1) * 0.5f;
+        for (uint32_t i = l.first; i < l.next; i++)
+            if ((i >= (n ? n - 1 : 0) / per * per || i % 7 == 0) && (rnd() + 1) * 0.5f < share)
+                at(&l, i)[(int)((rnd() + 1) * 9.99f)] ^= 0x20, spoiled++;
+        for (uint32_t i = l.first; i < l.next; i++)
+            end = log_good(&l, i) ? i + 1 : end;
+        /* the damaged ones behind the last good one are stepped over, up to the end of their sector */
+        lost += log_restart(&l, &q, !end || end % per == 0 ? end : end / per == (n - 1) / per ? n : (end / per + 1) * per);
+    }
+    CHECK(!lost, "%u good records lost in 400 random restarts", lost);
+    printf("log search: %u records damaged at random, %u good ones lost\n", spoiled, lost);
+    /* a power cut after each byte of the last record: that record is refused, the rest stays, the next slot is used */
+    for (int cut = 0; cut < LP0_REC; cut++)
+        for (uint32_t n = 1; n < 2 * per; n += 67) {
+            log_fill(&l, n);
+            lp0_log_t was = l;
+            lp0_log_record_t r = {.time = 77, .hr_x10 = 600};
+            fail_after = cut;
+            CHECK(lp0_log_add(&l, &r), "power cut");
+            fail_after = -1;
+            CHECK(log_restart(&was, &q, n + (cut > 0)) == 0 && (!cut || !log_good(&q, n)), "cut after %d bytes of record %u", cut, n);
+        }
+    /* a right checksum in the wrong place is chance, one in 65,536: it must not move the end of the log */
+    log_fill(&l, per + 30);
+    {
+        uint8_t *p = at(&l, 9 * per + 7);
+        lp0_log_record_t odd = {.index = 4000000123u, .time = 5};
+        lp0_log_record_pack(&odd, p);
+        uint16_t c = lp0_crc16(p, 18);
+        p[18] = (uint8_t)c, p[19] = (uint8_t)(c >> 8);
+        memset(at(&l, 9 * per), 0, 7 * LP0_REC);
+        CHECK(log_restart(&l, &q, per + 30) == 0 && log_good(&q, 0), "a record in the wrong place");
+        /* the same in the sector in use */
+        log_fill(&l, per + 30);
+        lp0_log_record_pack(&odd, at(&l, per + 12));
+        c = lp0_crc16(at(&l, per + 12), 18);
+        at(&l, per + 12)[18] = (uint8_t)c, at(&l, per + 12)[19] = (uint8_t)(c >> 8);
+        CHECK(log_restart(&l, &q, per + 30) == 0 && log_good(&q, 0), "a record in the wrong place, sector in use");
+    }
+    /* the rest of the flash full of rubbish, again and again */
+    lost = 0;
+    for (int round = 0; round < 60; round++) {
+        log_fill(&l, per + 30);
+        for (uint32_t i = 2 * 4096; i < FSIZE; i++)
+            fl[i] = (uint8_t)((rnd() + 1) * 127.99f);
+        CHECK(!lp0_log_open(&q, &FLASH), "open");
+        lost += q.next != per + 30 || q.first || !log_good(&q, 0) || !log_good(&q, per + 29);
+    }
+    CHECK(!lost, "rubbish hid the log in %u of 60 starts", lost);
+    /* reads that fail: up to two in a row are tried again. Three refuse the log, and nothing is written. It opens later as it was */
+    log_fill(&l, 2 * per + 150);
+    const lp0_flash_t shaky = {shaky_read, f_write, f_erase, FSIZE, 4096};
+    shaky_from = 1u << 30, reads = 0;
+    CHECK(!lp0_log_open(&q, &shaky), "open");
+    lost = 0;
+    for (uint32_t at_read = 0, all_reads = reads; at_read < all_reads; at_read++)
+        for (uint32_t n = 1; n <= 8; n++) {
+            reads = 0, shaky_from = at_read, shaky_n = n;
+            int e = lp0_log_open(&q, &shaky);
+            lost += n < 3 ? e || q.next != l.next || q.first != l.first : !e;
+        }
+    CHECK(!lost, "failed reads: %u wrong answers", lost);
+    CHECK(log_restart(&l, &q, l.next) == 0, "and later all of it is there");
+    /* writes that do nothing must not leave a row of blank places: behind it the restart would not find the good ones */
+    log_fill(&l, 3 * per);
+    const lp0_flash_t mute = {f_read, no_write, f_erase, FSIZE, 4096};
+    l.f = &mute;
+    for (int i = 0; i < 9; i++) {
+        lp0_log_record_t r = {0};
+        CHECK(lp0_log_add(&l, &r) && l.next == 3 * per, "a write that did nothing is noticed");
+    }
+    l.f = &FLASH;
+    while (l.next < 3 * per + 20) {
+        lp0_log_record_t r = {.time = 1000 + l.next * 60};
+        CHECK(!lp0_log_add(&l, &r), "add");
+    }
+    CHECK(log_restart(&l, &q, 3 * per + 20) == 0, "minutes after failed writes");
+    /* a silent chip reads as blank without an error: nothing may be erased for that */
+    log_fill(&l, 2 * ring + 3 * per + 40);
+    blank_size = FSIZE;
+    const lp0_flash_t silent = {blank_read, f_write, f_erase, FSIZE, 4096};
+    CHECK(!lp0_log_open(&q, &silent) && !q.next, "looks empty");
+    q.f = &FLASH;
+    {
+        lp0_log_record_t r = {.time = 1000 + l.next * 60};
+        CHECK(!lp0_log_add(&q, &r) && q.next == l.next + 1, "goes on at %u, wanted %u", q.next, l.next + 1);
+        lost = 0;
+        for (uint32_t i = l.first; i < l.next; i++)
+            lost += !log_good(&l, i);
+        CHECK(!lost, "%u minutes lost to a silent chip", lost);
+    }
+    /* erased, then a restart before and after the first new minute: numbers never go back, and the log begins where its minutes are */
+    log_fill(&l, 5 * per + 20);
+    CHECK(!lp0_log_clear(&l), "clear");
+    for (int i = 0; i < 200; i++)
+        lp0_log_tick(&l);
+    CHECK(!lp0_log_open(&q, &FLASH) && q.next == 6 * per + 1 && q.first == q.next, "restart before a new minute: goes on at %u", q.next);
+    log_fill(&l, 5 * per + 20);
+    lp0_log_clear(&l);
+    {
+        lp0_log_record_t r = {.time = 1};
+        lp0_log_add(&l, &r);
+    }
+    for (int i = 0; i < 200; i++)
+        lp0_log_tick(&l);
+    CHECK(!lp0_log_open(&q, &FLASH) && q.first == 6 * per + 1 && q.next == 6 * per + 2, "restart after it: %u to %u", q.first, q.next);
+    /* the power fails at any moment of the erasing: what the phone was told is gone stays gone, and the rest is erased later */
+    for (uint32_t count = ring + 3 * per + 40, stop = 1; stop < FSIZE / 4096 + 3; stop++) {
+        log_fill(&l, stop % 2 ? count : 5 * per + 20);
+        uint32_t was = l.next;
+        lp0_log_clear(&l);
+        for (uint32_t i = 0; i < stop; i++) {
+            lp0_log_tick(&l);
+            if (stop % 5 == 0 && i % 7 == 6) {
+                lp0_log_record_t r = {.time = 1000 + l.next * 60};
+                CHECK(!lp0_log_add(&l, &r), "a new minute");
+            }
+        }
+        uint32_t new_ = l.next - l.first;
+        CHECK(!lp0_log_open(&q, &FLASH) && q.first > was && q.next == l.next && q.next - q.first == new_, "stopped after %u: shows %u to %u, was %u", stop, q.first, q.next, was);
+        for (uint32_t i = q.first; i < q.next; i++)
+            CHECK(log_good(&q, i), "new minute %u", i);
+        for (int i = 0; i < 100; i++)
+            lp0_log_tick(&q);
+        uint32_t old = 0;
+        for (uint32_t s = 0; s < FSIZE; s += 4096)
+            for (uint32_t k = 0; k < per; k++) {
+                const uint8_t *b = fl + s + k * LP0_REC;
+                uint32_t i = b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24;
+                old += i != 0xFFFFFFFF && i < q.first - 1;
+            }
+        CHECK(!q.wipe && !old, "stopped after %u: %u old minutes still on the chip", stop, old);
+    }
+    /* an empty flash: five reads a sector and no more, or the start takes too long */
+    const lp0_flash_t small = {counted_read, f_write, f_erase, FSIZE, 4096}, big = {blank_read, f_write, f_erase, 8u << 20, 4096};
+    memset(fl, 0xFF, FSIZE);
+    reads = 0;
+    CHECK(!lp0_log_open(&q, &small) && !q.next && reads == 5 * FSIZE / 4096, "empty flash: %u reads", reads);
+    blank_size = 8u << 20;
+    reads = 0;
+    CHECK(!lp0_log_open(&q, &big) && !q.next && reads == 10240, "empty 8 MB: %u reads", reads);
+    /* a full and healthy one: one read a sector, then the newest sector once and the oldest one's first */
+    log_fill(&l, 2 * ring);
+    reads = 0;
+    CHECK(!lp0_log_open(&q, &small) && reads == FSIZE / 4096 + per + 1, "full flash: %u reads", reads);
+}
+static uint8_t seq_was;
+static uint32_t ecg_place, ecg_wrong, ecg_got;
+static void ecg_seen(lp0_dev_t *d, const uint8_t *f, size_t n) { /* a phone that rebuilds the time from the numbers of the events */
+    (void)d, (void)n;
+    ecg_place += 32u * (uint8_t)(f[1] - seq_was - 1);
+    seq_was = f[1];
+    for (int i = 0; i < 32; i++, ecg_place++, ecg_got++) {
+        int16_t v;
+        memcpy(&v, f + 3 + 2 * i, 2);
+        ecg_wrong += abs((int)ecg_place - v) > 1; /* each sample says when it was taken. 4 ms is the clock's own step */
+    }
+}
+static void hole_test(void) { /* samples lost in the middle of an ECG: the rest must stay in its place in time */
+    lp0_safety_t s = {0};
+    for (int hole = 0; hole <= 400; hole += 23) {
+        lp0_dev_t d = {.send = ecg_seen, .safety = &s};
+        lp0_ecg_place_t p = {0};
+        int16_t b[64];
+        int en = 0, t = 0;
+        seq_was = 255, ecg_place = ecg_wrong = ecg_got = 0;
+        for (uint32_t now = 40000; now < 60000; now += 40) {
+            int more = 10;
+            t = (int)(now - 40000 + 40) / 4 - 10;
+            if (t >= 1250 && t < 1250 + hole) { /* nothing comes in, then the driver says so */
+                p.gap = true;
+                en = 0;
+                more = t + 10 > 1250 + hole ? t + 10 - 1250 - hole : 0;
+                t += 10 - more;
+            }
+            for (int i = 0; i < more; i++)
+                b[en + i] = (int16_t)(t + i);
+            int drop = lp0_ecg_place(&d, &p, now, more);
+            memmove(b + en, b + en + drop, (size_t)(more - drop) * 2);
+            en += more - drop;
+            if (en >= 32) {
+                lp0_event(&d, LP0_EVT_ECG, (uint8_t *)b, 64);
+                en -= 32;
+                memmove(b, b + 32, (size_t)en * 2);
+            }
+        }
+        CHECK(!ecg_wrong && (int)ecg_got > 5000 - hole - 100, "hole of %d samples: %u of %u in the wrong place", hole, ecg_wrong, ecg_got);
+    }
+}
+static uint16_t mtu;
+static int records, ends, lost;
+static void small_send(lp0_dev_t *d, const uint8_t *f, size_t n) { /* Zephyr refuses a frame longer than the link takes */
+    (void)d;
+    lost += mtu && n > mtu;
+    records += f[0] == LP0_EVT_LOG_RECORD && n <= mtu;
+    ends += f[0] == LP0_EVT_LOG_END;
+}
+static bool learn(lp0_dev_t *d) { return d->frame_max = mtu, true; } /* as ble_room does */
+static void link_test(void) { /* a download over a link that takes only 20 bytes, until the phone asks for more */
+    memset(fl, 0xFF, sizeof fl);
+    lp0_log_t l;
+    lp0_log_open(&l, &FLASH);
+    for (uint32_t i = 0; i < 50; i++) {
+        lp0_log_record_t r = {.time = i};
+        lp0_log_add(&l, &r);
+    }
+    lp0_safety_t s = {0};
+    lp0_dev_t d = {.send = small_send, .room = learn, .log = &l, .safety = &s};
+    uint8_t b[64], p[8] = {0, 0, 0, 0, 255, 255, 255, 255};
+    mtu = 20;
+    lp0_receive(&d, b, lp0_frame(b, LP0_CMD_LOG_READ, 1, p, 8));
+    for (int i = 0; i < 20; i++)
+        lp0_log_pump(&d, 8);
+    CHECK(!records && !ends && !lost, "small link: %d records, %d ends, %d thrown away", records, ends, lost);
+    mtu = 244;
+    while (lp0_log_pump(&d, 8)) {
+    }
+    CHECK(records == 50 && ends == 1 && !lost, "then all of them: %d", records);
+}
+/* ---------------------------------------------------------------- the list of alarms */
+#define SET 1766966400u /* Monday 29 December 2025, 00:00 UTC */
+#define HM(h, m) ((h) * 3600u + (m) * 60u)
+#define EVERY 127
+static int rings, stops, buzzes, buzz_fx;
+static uint32_t rang_at[64];
+static void al_send(lp0_dev_t *d, const uint8_t *f, size_t n) {
+    memcpy(rx, f, n);
+    rxn = n;
+    if (f[0] == LP0_EVT_ALARM_STATE && f[3] == 1)
+        rang_at[rings++ % 64] = d->unix_s;
+    if (f[0] == LP0_EVT_ALARM_STATE && f[3] == 2)
+        stops++;
+}
+static int al_buzz(lp0_dev_t *d, uint8_t e) {
+    (void)d;
+    buzzes++;
+    buzz_fx = e;
+    return 0;
+}
+static uint8_t al_set(lp0_dev_t *d, int n, const lp0_alarm_entry_t *a) {
+    uint8_t b[1 + 16 * 4] = {(uint8_t)n};
+    for (int i = 0; i < n; i++)
+        lp0_alarm_entry_pack(a + i, b + 1 + 4 * i);
+    return cmd(d, LP0_CMD_ALARMS, b, (uint8_t)(1 + 4 * n));
+}
+#define LIST(...) al_set(&d, (int)(sizeof((lp0_alarm_entry_t[]){__VA_ARGS__}) / sizeof(lp0_alarm_entry_t)), (lp0_alarm_entry_t[]){__VA_ARGS__})
+static void al_time(lp0_dev_t *d, uint32_t u, int z) {
+    uint8_t b[6] = {(uint8_t)u, (uint8_t)(u >> 8), (uint8_t)(u >> 16), (uint8_t)(u >> 24), (uint8_t)z, (uint8_t)(z >> 8)};
+    cmd(d, LP0_CMD_SET_TIME, b, 6);
+}
+/* the band's life at `hz` looks a second, until its clock shows `end` */
+static void al_run(lp0_dev_t *d, uint32_t end, int hz) {
+    static int part;
+    while (d->unix_s < end) {
+        d->now_ms += 1000u / hz;
+        if (++part >= hz)
+            part = 0, d->unix_s++;
+        lp0_alarm_tick(d);
+    }
+}
+static lp0_dev_t al_new(uint32_t clock, int zone) {
+    static lp0_safety_t s;
+    lp0_dev_t d = {.send = al_send, .haptic = al_buzz, .set_time = s_t, .safety = &s, .now_ms = 5000, .unix_s = 77};
+    lp0_alarm_tick(&d);
+    if (clock)
+        al_time(&d, clock, zone);
+    rings = stops = buzzes = buzz_fx = 0;
+    return d;
+}
+/* the same question answered another way: the C library's calendar, minute by minute */
+static uint32_t next_by_calendar(const lp0_alarm_entry_t *a, int n, uint32_t now, int zone) {
+    for (time_t t = (time_t)(now / 60 + 1) * 60, last = t + 9 * 86400; t < last; t += 60) {
+        time_t here = t + zone * 60;
+        struct tm c;
+        gmtime_r(&here, &c);
+        for (int i = 0; i < n; i++)
+            if (c.tm_hour * 60 + c.tm_min == a[i].minute && (!a[i].days || a[i].days & 1 << (c.tm_wday + 6) % 7))
+                return (uint32_t)t;
+    }
+    return 0;
+}
+static uint32_t dice(uint32_t n) { /* the same throws on every computer */
+    static uint32_t x = 14;
+    x ^= x << 13, x ^= x >> 17, x ^= x << 5;
+    return x % n;
+}
+static void alarms_test(void) {
+    { /* what the list may hold, and how it reads back */
+        lp0_dev_t d = al_new(SET + HM(6, 0), 0);
+        CHECK(!cmd(&d, LP0_CMD_ALARMS, 0, 0) && rxn == 5 + 1 + 6 && !rx[4] && !rx[8] && !rx[9], "empty at first");
+        CHECK(!LIST({405, 31, 14}, {600, 96, 1}, {1439, 0, 123}) && rxn == 5 + 1 + 6 + 12 && rx[9] == 3, "three alarms");
+        static const uint8_t want[12] = {405 & 255, 405 >> 8, 31, 14, 600 & 255, 600 >> 8, 96, 1, 1439 & 255, 1439 >> 8, 0, 123};
+        CHECK(!memcmp(rx + 10, want, 12), "the answer holds the list");
+        CHECK(!cmd(&d, LP0_CMD_ALARMS, 0, 0) && rx[9] == 3 && !memcmp(rx + 10, want, 12), "reading changes nothing");
+        CHECK((rx[4] | rx[5] << 8 | rx[6] << 16 | (uint32_t)rx[7] << 24) == SET + HM(6, 45), "and says when the next one rings");
+        CHECK(LIST({1440, 1, 1}) == LP0_ST_BAD_ARGUMENT && LIST({1, 128, 1}) == LP0_ST_BAD_ARGUMENT && LIST({1, 1, 0}) == LP0_ST_BAD_ARGUMENT && LIST({1, 1, 124}) == LP0_ST_BAD_ARGUMENT, "values out of range");
+        CHECK(LIST({1, 1, 1}, {2, 1, 0}) == LP0_ST_BAD_ARGUMENT, "one wrong alarm spoils the list");
+        lp0_alarm_entry_t nine[9];
+        for (int i = 0; i < 9; i++)
+            nine[i] = (lp0_alarm_entry_t){(uint16_t)i, EVERY, 1};
+        CHECK(al_set(&d, 9, nine) == LP0_ST_BAD_ARGUMENT, "nine are too many");
+        uint8_t odd[6] = {1, 0, 0, 0, 1, 1};
+        CHECK(cmd(&d, LP0_CMD_ALARMS, odd, 6) == LP0_ST_BAD_ARGUMENT && cmd(&d, LP0_CMD_ALARMS, odd, 4) == LP0_ST_BAD_ARGUMENT, "count and length must agree");
+        CHECK(!cmd(&d, LP0_CMD_ALARMS, 0, 0) && rx[9] == 3 && !memcmp(rx + 10, want, 12), "a refused list changes nothing");
+        CHECK(!al_set(&d, 8, nine) && rx[9] == 8 && rxn == 5 + 1 + 6 + 32, "eight fit");
+        CHECK(!al_set(&d, 0, NULL) && !rx[9] && !lp0_alarms_next(&d), "count 0 clears it");
+        for (int i = 0; i < 200000; i++) { /* rubbish */
+            uint8_t b[60];
+            for (size_t k = 0; k < sizeof b; k++)
+                b[k] = (uint8_t)dice(256);
+            b[0] = (uint8_t)dice(10);
+            cmd(&d, LP0_CMD_ALARMS, b, (uint8_t)(dice(4) ? 1u + 4u * b[0] : (uint32_t)dice(60)));
+            CHECK(d.alarms_n <= LP0_ALARMS, "count");
+        }
+    }
+    { /* seven days without a phone, 25 looks a second as in the band */
+        lp0_dev_t d = al_new(SET + HM(5, 0), 60); /* Monday, 06:00 in Berlin */
+        CHECK(!LIST({405, 31, 10}, {570, 96, 20}, {405, 0, 30}, {1410, 4, 40}, {0, 64, 50}), "a week");
+        const uint32_t B = SET - 3600, D = 86400; /* midnight in Berlin */
+        const uint32_t want[] = {B + HM(6, 45), B + D + HM(6, 45), B + 2 * D + HM(6, 45), B + 2 * D + HM(23, 30), B + 3 * D + HM(6, 45), B + 4 * D + HM(6, 45), B + 5 * D + HM(9, 30), B + 6 * D, B + 6 * D + HM(9, 30)};
+        for (int i = 0; i < 9; i++) {
+            CHECK(lp0_alarms_next(&d) == want[i], "next %d: %u, wanted %u", i, lp0_alarms_next(&d), want[i]);
+            al_run(&d, want[i] - 1, 25);
+            CHECK(rings == i, "%d rings before %d", rings, i);
+            int b0 = buzzes;
+            al_run(&d, want[i] + 90, 25);
+            CHECK(rings == i + 1 && rang_at[i] == want[i] && buzzes - b0 == 30 && stops == i + 1, "ring %d at %u, %d buzzes", i, rang_at[i], buzzes - b0);
+            if (!i)
+                CHECK(d.alarms_n == 4 && buzz_fx == 10, "two on the same minute ring as one, and the one without days is gone");
+        }
+        CHECK(buzz_fx == 20, "each with its own buzz");
+        al_run(&d, B + 7 * D + HM(6, 0), 25);
+        CHECK(rings == 9, "nothing else in the week: %d", rings);
+    }
+    { /* no clock */
+        lp0_dev_t d = al_new(0, 0);
+        CHECK(!LIST({1, EVERY, 9}, {2, 0, 9}) && !lp0_alarms_next(&d), "taken without a clock, but nothing is due");
+        al_run(&d, 3 * 86400, 1);
+        d.unix_s = LP0_CLOCK_SET - 400;
+        al_run(&d, LP0_CLOCK_SET - 1, 1);
+        CHECK(!rings && d.alarms_n == 2, "never rings on a clock that counts from the start");
+        al_time(&d, SET + HM(0, 5), 0);
+        al_run(&d, SET + HM(23, 0), 1);
+        CHECK(!rings, "told the time at 00:05: the alarms from before that are not made up for");
+        al_run(&d, SET + 86400 + HM(1, 0), 1);
+        CHECK(rings == 2 && rang_at[0] == SET + 86400 + 60 && d.alarms_n == 1, "the next day they ring");
+    }
+    { /* the clock is put right a little, across an alarm */
+        const uint32_t A = SET + HM(7, 0);
+        lp0_dev_t d = al_new(A - 5, 0);
+        LIST({420, EVERY, 9});
+        al_time(&d, A + 3, 0);
+        LIST({420, EVERY, 9}); /* the app sends the list straight after, before the band looks again */
+        CHECK(rings == 1 && d.alarm_on, "forward over it: rings, and the new list does not stop it");
+        al_run(&d, A + 20, 25);
+        CHECK(buzzes > 5, "goes on");
+        al_time(&d, A - 10, 0);
+        LIST({420, EVERY, 9});
+        al_run(&d, A + 300, 25);
+        CHECK(rings == 1 && lp0_alarms_next(&d) == A + 86400, "back over it: not a second time");
+        al_time(&d, A - LP0_ALARM_LATE_S + 300, 0);
+        CHECK(lp0_alarms_next(&d) == A + 86400, "and it says so");
+        al_run(&d, A + 300, 1);
+        CHECK(rings == 1, "back again");
+        al_time(&d, A + 86400 + LP0_ALARM_LATE_S, 0);
+        CHECK(rings == 2, "ten minutes late: still rings");
+        al_time(&d, A + 2 * 86400 + LP0_ALARM_LATE_S + 1, 0);
+        al_run(&d, A + 2 * 86400 + 4000, 1);
+        CHECK(rings == 2, "later than that: not at a wrong hour");
+        al_time(&d, A + 2 * 86400 - 1800, 0);
+        al_run(&d, A + 2 * 86400 + 100, 1);
+        CHECK(rings == 3, "the clock was half an hour wrong: the right 07:00 counts");
+        al_time(&d, A + 2 * 86400 - 3600, 0);
+        al_run(&d, A + 2 * 86400 + 100, 1);
+        CHECK(rings == 4, "and an hour wrong");
+        /* one without days */
+        d = al_new(A - 5, 0);
+        LIST({420, 0, 9});
+        al_time(&d, A + 700, 0);
+        al_run(&d, A + 800, 1);
+        CHECK(!rings && d.alarms_n == 1 && lp0_alarms_next(&d) == A + 86400, "jumped over: it never rang, so it waits for the next 07:00");
+        al_time(&d, A + 86400 - 2, 0);
+        al_run(&d, A + 86400, 25);
+        CHECK(rings == 1 && !d.alarms_n, "rings once and is gone");
+        al_time(&d, A + 86400 - 2, 0);
+        LIST({420, 0, 9}); /* an app that is two seconds behind sends it once more */
+        al_run(&d, A + 86400 + 100, 1);
+        CHECK(rings == 1 && lp0_alarms_next(&d) == A + 2 * 86400, "not twice for the same minute");
+    }
+    { /* set in the very minute: that one has begun, so the next one counts */
+        lp0_dev_t d = al_new(SET + HM(7, 0) + 20, 0);
+        LIST({420, 0, 9});
+        al_run(&d, SET + 86400 + HM(6, 59), 1);
+        CHECK(!rings, "not at once");
+        al_run(&d, SET + 86400 + HM(7, 1), 1);
+        CHECK(rings == 1, "tomorrow");
+    }
+    { /* one while another rings, the single alarm beside the list, and who stops what */
+        const uint32_t A = SET + HM(7, 0);
+        lp0_dev_t d = al_new(A - 60, 0);
+        uint8_t one[5] = {0, 0, 0, 0, 77}, none[5] = {0};
+        uint32_t t = A + 30;
+        for (int i = 0; i < 4; i++)
+            one[i] = (uint8_t)(t >> 8 * i);
+        CHECK(!cmd(&d, LP0_CMD_ALARM, one, 5) && !LIST({420, EVERY, 9}, {421, EVERY, 11}), "both kinds");
+        al_run(&d, A + 10, 25);
+        CHECK(rings == 1 && buzz_fx == 9, "the list keeps its own buzz while the single one waits");
+        al_run(&d, A + 40, 25);
+        CHECK(rings == 2 && buzz_fx == 77 && !stops, "the single one takes over");
+        al_run(&d, A + 70, 25);
+        CHECK(rings == 3 && buzz_fx == 11 && !stops, "and the next of the list");
+        al_run(&d, A + 119, 25);
+        CHECK(d.alarm_on && !stops, "a full minute from there");
+        al_run(&d, A + 121, 25);
+        CHECK(!d.alarm_on && stops == 1, "one end");
+        al_run(&d, A + 86400 + 5, 25);
+        CHECK(d.alarm_on, "next day");
+        CHECK(!al_set(&d, 0, NULL) && d.alarm_on && rx[8] == 1, "an empty list lets it ring, and the answer says that it rings");
+        CHECK(!cmd(&d, LP0_CMD_ALARM, none, 5) && !d.alarm_on && stops == 2, "ALARM 0 stops it");
+        CHECK(!LIST({420, EVERY, 9}) && !rx[8], "silence");
+        CHECK(!cmd(&d, LP0_CMD_ALARM, none, 5) && d.alarms_n == 1, "ALARM 0 leaves the list alone");
+        al_run(&d, A + 2 * 86400 + 3, 25);
+        d.now_ms += LP0_TAP_QUIET_MS - d.now_ms + d.buzz_ms;
+        CHECK(d.alarm_on && !lp0_double_tap(&d) && !d.alarm_on, "two taps stop it");
+        al_run(&d, A + 2 * 86400 + 400, 25);
+        CHECK(rings == 5, "and it stays silent");
+        t = A + 3 * 86400;
+        for (int i = 0; i < 4; i++)
+            one[i] = (uint8_t)(t >> 8 * i);
+        CHECK(!cmd(&d, LP0_CMD_ALARM, one, 5), "an older app sets the same minute");
+        al_run(&d, t + 100, 25);
+        CHECK(!d.alarm_on && d.now_ms - d.alarm_t0 >= 60000 && d.now_ms - d.alarm_t0 < 101000, "they ring as one");
+    }
+    { /* the short clock starts again while it rings */
+        lp0_dev_t d = al_new(SET + HM(7, 0) - 10, 0);
+        d.now_ms = 0u - 30000u;
+        LIST({420, EVERY, 9});
+        al_run(&d, SET + HM(7, 5), 25);
+        CHECK(rings == 1 && buzzes == 30 && !d.alarm_on, "%d buzzes across the wrap", buzzes);
+    }
+    { /* other zones, and summer time */
+        lp0_dev_t d = al_new(SET + HM(12, 0), -480); /* 04:00 in Los Angeles, still Monday */
+        LIST({1200, 1, 9});
+        CHECK(lp0_alarms_next(&d) == SET + 86400 + HM(4, 0), "Monday 20:00 there is Tuesday 04:00 UTC");
+        al_run(&d, SET + 3 * 86400, 1);
+        CHECK(rings == 1 && rang_at[0] == SET + 86400 + HM(4, 0), "rings then");
+        const uint32_t S = 1774746000; /* Sunday 29 March 2026, 01:00 UTC: Berlin goes from 02:00 to 03:00 */
+        d = al_new(S - 7200, 60);
+        LIST({420, EVERY, 9}, {150, 0, 8});
+        CHECK(lp0_alarms_next(&d) == S + 1800, "02:30, as far as the band knows");
+        al_run(&d, S, 1);
+        al_time(&d, S, 120);
+        CHECK(lp0_alarms_next(&d) == S + HM(4, 0), "07:00 comes an hour earlier");
+        al_run(&d, S + 86400, 1);
+        CHECK(rings == 2 && rang_at[0] == S + HM(4, 0) && rang_at[1] == S + HM(23, 30), "02:30 does not exist that night: the next one counts");
+        d = al_new(SET + HM(5, 55), 60);
+        LIST({420, EVERY, 9});
+        al_run(&d, SET + HM(6, 1), 1);
+        CHECK(rings == 1, "07:00 in Berlin");
+        al_time(&d, SET + HM(6, 5), 120);
+        al_run(&d, SET + HM(7, 30), 1);
+        CHECK(rings == 1, "a zone further east: 07:00 has passed there");
+        al_time(&d, SET + HM(9, 0), -300);
+        al_run(&d, SET + HM(12, 5), 1);
+        CHECK(rings == 2 && rang_at[1] == SET + HM(12, 0), "New York: its 07:00 is a new one");
+        d = al_new(SET + HM(6, 3), 0); /* 06:03 */
+        LIST({420, EVERY, 9});
+        al_time(&d, SET + HM(6, 4), 60);
+        al_run(&d, SET + HM(8, 0), 1);
+        CHECK(!rings, "a zone that jumps over a minute does not make up for it");
+        d = al_new(SET + HM(6, 59) + 58, 0);
+        LIST({420, EVERY, 9});
+        al_time(&d, SET + HM(7, 0) + 3, 60);
+        CHECK(rings == 1, "clock and zone at once: due in the old zone still rings");
+    }
+    { /* against the calendar: any list, moment and zone. Also that it rings then, and not before */
+        int none = 0, late = 0;
+        for (int k = 0; k < 4000; k++) {
+            uint32_t now = LP0_CLOCK_SET + dice(500000000);
+            int zone = ((int)dice(27 * 4 + 1) - 12 * 4) * 15, n = (int)dice(LP0_ALARMS + 1);
+            lp0_alarm_entry_t a[LP0_ALARMS];
+            for (int i = 0; i < n; i++)
+                a[i] = (lp0_alarm_entry_t){(uint16_t)(dice(4) ? dice(1440) : (now + zone * 60) / 60 % 1440), (uint8_t)(dice(3) ? 1u << dice(7) : dice(128)), 9};
+            lp0_dev_t d = al_new(now, zone);
+            al_set(&d, n, a);
+            uint32_t want = next_by_calendar(a, n, now, zone), got = lp0_alarms_next(&d);
+            CHECK(got == want, "list %d of %d at %u, zone %d: %u, the calendar says %u", k, n, now, zone, got, want);
+            none += !want;
+            if (!want)
+                continue;
+            al_run(&d, want - 1, 1);
+            CHECK(!rings, "early");
+            al_run(&d, want, 1);
+            CHECK(rings == 1 && rang_at[0] == want, "on time");
+            late += want - now > 6 * 86400;
+        }
+        CHECK(none > 100 && late > 20, "the dice also threw empty lists and long waits: %d, %d", none, late);
+    }
+    { /* 400 days with a phone that comes by at any moment, mostly around the alarm, moves the clock by up to ten minutes and sends the list again */
+        lp0_dev_t d = al_new(SET + HM(12, 0), 0);
+        int met = 0, off = 0; /* the clock is never more than five minutes from the truth */
+        for (int day = 1; day <= 400; day++) {
+            uint32_t A = SET + (uint32_t)day * 86400 + HM(7, 0);
+            int before = rings;
+            LIST({420, EVERY, 9});
+            al_run(&d, A - 1500 + dice(900), 1);
+            for (int v = (int)dice(6); v > 0; v--) {
+                al_run(&d, d.unix_s + dice(400), 1);
+                int was = off;
+                off = (int)dice(601) - 300;
+                al_time(&d, d.unix_s + (uint32_t)(off - was), 0);
+                if (dice(3))
+                    LIST({420, EVERY, 9});
+                met++;
+            }
+            al_run(&d, A + 3600, 1);
+            CHECK(rings == before + 1, "day %d: rang %d times", day, rings - before);
+        }
+        printf("alarm list: 7 days alone, 4,000 lists as the calendar says, 400 days with %d visits of a phone: once a day\n", met);
     }
 }
 int main(void) {
@@ -402,13 +1022,18 @@ int main(void) {
         CHECK(!lp0_charge_stuck(&c, t0 + 32 * m, true, 41) && !lp0_charge_stuck(&c, t0 + 60 * m, true, 41) && lp0_charge_stuck(&c, t0 + 63 * m, true, 41), "a gain clears it");
         CHECK(!lp0_charge_stuck(&c, t0 + 64 * m, false, 41) && !lp0_charge_stuck(&c, t0 + 200 * m, false, 41) && !lp0_charge_stuck(&c, t0 + 201 * m, true, 41), "off the charger");
         CHECK(!lp0_charge_stuck(&c, t0 + 202 * m, true, 97) && !lp0_charge_stuck(&c, t0 + 300 * m, true, 97), "nearly full is no fault");
+        CHECK(!lp0_charge_stuck(&c, t0 + 301 * m, true, 94) && lp0_charge_stuck(&c, t0 + 332 * m, true, 94), "full for hours, then 94 %%: 30 minutes from there");
         if (t0 == 0xFFFFF000u)
             break;
     }
     u = 30;
     s.charging = true;
     CHECK(cmd(&d, LP0_CMD_ECG_START, &u, 1) == LP0_ST_REFUSED_CHARGING && !ecg_on, "ecg on charger");
+    s.fault = true;
+    CHECK(cmd(&d, LP0_CMD_ECG_START, &u, 1) == LP0_ST_REFUSED_CHARGING && !ecg_on, "ecg on charger after a sensor fault");
     s.charging = false;
+    CHECK(cmd(&d, LP0_CMD_ECG_START, &u, 1) == LP0_ST_NO_SENSOR && !ecg_on, "ecg after a sensor fault");
+    s.fault = false;
     CHECK(!cmd(&d, LP0_CMD_ECG_START, &u, 1) && ecg_on && s.ecg_on, "ecg start");
     CHECK(cmd(&d, LP0_CMD_ECG_START, &u, 1) == LP0_ST_BUSY, "second start");
     CHECK(!cmd(&d, LP0_CMD_ECG_STOP, 0, 0) && !ecg_on && !s.ecg_on && !s.ecg_phase, "ecg stop");
@@ -491,7 +1116,9 @@ int main(void) {
         d.spo2 = ox_light;
         s.charging = true;
         CHECK(cmd(&d, LP0_CMD_SPO2_START, 0, 0) == LP0_ST_REFUSED_CHARGING && !ox_lit, "on the charger");
-        s.charging = false, s.ecg_phase = 1;
+        s.charging = false, s.fault = true;
+        CHECK(cmd(&d, LP0_CMD_SPO2_START, 0, 0) == LP0_ST_NO_SENSOR && !ox_lit, "after a sensor fault");
+        s.fault = false, s.ecg_phase = 1;
         CHECK(cmd(&d, LP0_CMD_SPO2_START, 0, 0) == LP0_ST_BUSY && !ox_lit, "during an ECG");
         s.ecg_phase = 0;
         CHECK(cmd(&d, LP0_CMD_SPO2_START, &five, 1) == LP0_ST_BAD_ARGUMENT, "takes no argument");
@@ -500,6 +1127,20 @@ int main(void) {
         CHECK(!cmd(&d, LP0_CMD_SPO2_STOP, 0, 0) && !d.spo2_on && !ox_lit, "stop");
         CHECK(!cmd(&d, LP0_CMD_SPO2_STOP, 0, 0), "stop twice");
         s.charging = was, s.fault = had, s.ecg_phase = ph;
+    }
+    { /* a restart: only when the band can, never during a reading */
+        uint8_t one = 1;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_UNKNOWN, "a band that cannot restart says so");
+        d.restart = s_r;
+        CHECK(cmd(&d, LP0_CMD_RESTART, &one, 1) == LP0_ST_BAD_ARGUMENT && !restarts, "takes no argument");
+        s.ecg_phase = 1;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_BUSY && !restarts, "not during an ECG");
+        s.ecg_phase = 0, d.spo2_on = true;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_BUSY && !restarts, "nor a blood oxygen reading");
+        d.spo2_on = false;
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_OK && restarts == 1, "asked for once");
+        CHECK(cmd(&d, LP0_CMD_RESTART, 0, 0) == LP0_ST_BUSY && restarts == 2, "the band may say no");
+        d.restart = NULL;
     }
     uint8_t er[4] = {1, 2, 3, 4};
     CHECK(cmd(&d, LP0_CMD_LOG_ERASE, er, 4) == LP0_ST_BAD_ARGUMENT && d.log->next, "erase needs its key");
@@ -514,7 +1155,7 @@ int main(void) {
     uint8_t key[4] = {0x53, 0x41, 0x52, 0x45};
     uint32_t end = l.next;
     erases = 0;
-    CHECK(!cmd(&d, LP0_CMD_LOG_ERASE, key, 4) && erases == 1, "erase command: %d sectors in one go", erases);
+    CHECK(!cmd(&d, LP0_CMD_LOG_ERASE, key, 4) && erases == 0, "erase command: %d sectors in one go", erases);
     CHECK(l.first == l.next && l.next >= end, "empty at once, numbers go on");
     uint32_t from = l.next;
     for (int i = 0; l.wipe && i < 1000; i++) {
@@ -527,7 +1168,9 @@ int main(void) {
         }
     }
     CHECK(!l.wipe, "erase finishes");
-    for (uint32_t i = from; i < l.next; i++) {
+    lp0_log_record_t mark;
+    CHECK(lp0_log_get(&l, from, &mark) && l.first == from + 1, "the mark is no minute");
+    for (uint32_t i = from + 1; i < l.next; i++) {
         lp0_log_record_t r;
         CHECK(!lp0_log_get(&l, i, &r) && r.time >= 5000, "record %u added while erasing", i);
     }
@@ -535,7 +1178,7 @@ int main(void) {
         lp0_log_record_t r;
         bool blank = fl[s] == 0xFF && fl[s + 1] == 0xFF && fl[s + 2] == 0xFF && fl[s + 3] == 0xFF;
         uint32_t i = fl[s] | fl[s + 1] << 8 | fl[s + 2] << 16 | (uint32_t)fl[s + 3] << 24;
-        CHECK(blank || (i >= from && !lp0_log_get(&l, i, &r)), "old data left in sector %d", s / 4096);
+        CHECK(blank || i == from || (i > from && !lp0_log_get(&l, i, &r)), "old data left in sector %d", s / 4096);
     }
     lp0_log_t again;
     lp0_log_open(&again, &FLASH);
@@ -547,7 +1190,7 @@ int main(void) {
             b[k] = (uint8_t)((rnd() + 1) * 127.9f);
         if (n > 5 && i % 2) {
             b[2] = (uint8_t)(n - 5);
-            b[0] %= 15;
+            b[0] %= 20; /* every command there is, and two there are not */
             if (b[0] == LP0_CMD_LOG_ERASE)
                 b[0] = 0;
             uint16_t c = lp0_crc16(b, n - 2);
@@ -567,6 +1210,16 @@ int main(void) {
     uint16_t av = lp0_minute_take(&mi);
     CHECK(av == 551, "average of the seconds with a pulse: %d", av);
     CHECK(lp0_minute_take(&mi) == 0, "the next minute starts empty");
+    for (int good = LP0_MINUTE_CLEAR - 1; good <= LP0_MINUTE_CLEAR; good++) { /* noise has a clear second now and then */
+        for (int i = 0; i < 60; i++)
+            lp0_minute_push(&mi, i < good ? 700 : 0);
+        av = lp0_minute_take(&mi);
+        CHECK(av == (good < LP0_MINUTE_CLEAR ? 0 : 700), "%d clear seconds: %d", good, av);
+    }
+    link_test();
+    hole_test();
+    alarms_test();
+    log_scan_test();
     worn_test();
     printf("%d checks, %d failed\n", all, bad);
     return bad != 0;

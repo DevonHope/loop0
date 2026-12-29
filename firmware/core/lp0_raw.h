@@ -7,7 +7,11 @@
 #define LP0_RAW_BYTES 4096
 #define LP0_RAW_MAGIC 0x31575253u /* "SRW1" */
 #define LP0_RAW_NONE 0xFFFFFFFFu
-#define LP0_RAW_SCAN 32 /* blocks looked at per tick after a start: ready in under 3 s */
+#define LP0_RAW_SCAN 16 /* blocks looked at per tick after a start, 1 to 2 ms each, so that a turn stays under 40 ms: ready in 5 s */
+#define LP0_RAW_WIPED 0x8000 /* page flag: the phone had everything before this page erased */
+/* What the calls below may return. Only WORN is a reason to give a block up: a transfer that went wrong says nothing about it */
+#define LP0_NAND_DAMAGED -5
+#define LP0_NAND_WORN -6
 typedef struct {
     void *ctx;
     int (*read)(void *ctx, uint32_t page, uint16_t col, void *b, size_t n); /* negative = unreadable */
@@ -28,9 +32,11 @@ struct lp0_raw {
     uint32_t base[LP0_RAW_BLOCKS]; /* number of the first page in each block */
     uint8_t mark[LP0_RAW_BLOCKS / 8], worn[LP0_RAW_BLOCKS / 8];
     uint32_t next, lost;
-    uint16_t block, page, todo, bad;
+    uint16_t block, page, todo, bad, tries;
     uint32_t epoch; /* unix time when the clock read 0. Set it with lp0_raw_clock */
     uint32_t now;   /* the clock at that moment, or at the last sample */
+    uint32_t wiped, cut; /* the page that says "erased before me", and the first one the phone may see */
+    bool unnumbered; /* erased, and no page yet that says so and tells the next number */
     uint16_t flags;
     uint32_t t0;
     uint16_t used;
@@ -49,6 +55,7 @@ void lp0_raw_ecg(lp0_raw_t *r, uint32_t now_ms, const int16_t *uv, int n);
 void lp0_raw_flush(lp0_raw_t *r); /* writes what is in RAM: after an ECG, and on the charger */
 void lp0_raw_clear(lp0_raw_t *r); /* old pages are gone at once; the chip is erased over the next ticks */
 uint32_t lp0_raw_first(const lp0_raw_t *r);
+uint32_t lp0_raw_after(const lp0_raw_t *r, uint32_t seq); /* the first number from `seq` on that may be there: steps over erased blocks */
 /* bytes of page `seq`; returns its length, or -1 if it is missing or damaged */
 int lp0_raw_length(lp0_raw_t *r, uint32_t seq);
 int lp0_raw_get(lp0_raw_t *r, uint32_t seq, uint16_t off, void *b, size_t n);

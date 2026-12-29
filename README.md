@@ -11,6 +11,11 @@
 </p>
 
 <p align="center">
+  <a href="https://certification.oshwa.org/in000109.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/oshw-certification-mark-IN000109-white.svg"><img src="docs/images/oshw-certification-mark-IN000109.svg" alt="OSHW certification mark, UID IN000109" width="180"></picture></a>
+  <br><sub>Version E7B</sub>
+</p>
+
+<p align="center">
   <a href="docs/start-here.md">Start here</a> ·
   <a href="#why">Why</a> ·
   <a href="#inside">Inside</a> ·
@@ -159,6 +164,8 @@ One block per function, signals from left to right, and a note where a value nee
 | Charging coil | [PDF](hardware/charging-coil/schematic/Loop0_Charging_Coil_Schematic.pdf) | [PCB PDF, STEP](hardware/charging-coil/pcb) | [Gerbers](hardware/charging-coil/production) |
 | Charger pack | [PDF](hardware/charger-board/schematic/Loop0_Charger_Board_Schematic.pdf) | [PCB PDF, STEP](hardware/charger-board/pcb) | [Gerbers, BOM, positions](hardware/charger-board/production) |
 
+Zoom in on the [main board](https://ecadforge.app/?url=https%3A%2F%2Fgithub.com%2FHet-Bhavsar%2Floop0%2Fblob%2Fmain%2Fhardware%2Fmain-board%2Fpcb%2FLoop0_Main_Board.PcbDoc&view=pcb), [sensor board](https://ecadforge.app/?url=https%3A%2F%2Fgithub.com%2FHet-Bhavsar%2Floop0%2Fblob%2Fmain%2Fhardware%2Fsensor-board%2Fpcb%2FLoop0_Sensor_Board.PcbDoc&view=pcb) or [processor schematic](https://ecadforge.app/?url=https%3A%2F%2Fgithub.com%2FHet-Bhavsar%2Floop0%2Fblob%2Fmain%2Fhardware%2Fmain-board%2Fschematic%2FLoop0_Main_Board_3_Processor.SchDoc&view=schematic) in your browser with ECAD Forge.
+
 **Parts:** [every part with maker, part number and order code](hardware/parts-list.md). **Firmware:** [finished files to flash](firmware/ready-to-flash).
 
 All four boards are in **one EasyEDA Pro project**, [`Loop0.epro2`](hardware/easyeda/Loop0.epro2), each with its own schematic and layout. Import it in EasyEDA Pro (File → Import).
@@ -181,6 +188,7 @@ All four boards are in **one EasyEDA Pro project**, [`Loop0.epro2`](hardware/eas
 ```
 hardware/
   easyeda/          one EasyEDA Pro project with all four boards, editable
+  parts-list.md     every part with maker, part number and order code
   main-board/  sensor-board/  charging-coil/  charger-board/
       schematic/    PDF, Altium SchDoc
       pcb/          PDF, STEP, renders, Altium PcbDoc
@@ -188,10 +196,9 @@ hardware/
 mechanical/
   drawings/                          PDF drawings with sizes
   pod/  charger-pack/  assembly/     STEP and STL of every part
-  parts-list.md     every part with maker, part number and order code
 firmware/           band (Zephyr, Apollo4) and charger (CH32V003), with tests that run on a PC
   ready-to-flash/   finished files for every chip, with the commands
-protocol/           the Bluetooth protocol, one definition
+protocol/           the Bluetooth protocol, one definition, and the script that writes it for every language
 sdk/                Python, JavaScript and Dart: connect, download, scores with open formulas
 app/                the phone app, Flutter, for iPhone and Android
 docs/               how it works, open items, comparison, build and test
@@ -205,14 +212,14 @@ docs/               how it works, open items, comparison, build and test
 | Boards | Routed by hand. EasyEDA's rule check: 0 errors on all four. Inside the limits JLCPCB and PCBWay publish. No maker has confirmed them yet |
 | Parts | Maker and part number for every part, and an [order code](hardware/parts-list.md) for all but the motor and the charger's battery, checked for value, size, voltage and stock. A few chips are [scarce](docs/open-items.md#before-ordering-boards) |
 | Case | Fits in the CAD model with the real part sizes. [Drawings](mechanical/drawings) with sizes, tolerances not agreed yet |
-| Antenna | Simulated: about a quarter of the power leaves the worn band, 15 % if it is soaked with sweat. To be tuned on a real one |
+| Antenna | Simulated: about a quarter of the power leaves the worn band, 15 % when it is damp with sweat, about 8 % when it is very wet. To be tuned on a real one |
 | Firmware | Band and charger pack: tests pass on a PC against models of the chips, and both compile for their chips. Never run on one |
 | Phone app | Runs on a simulated iPhone, with the firmware on a computer, and on an Android emulator. Never tried with a band |
 | GreenPAK | Chip file and programmer written, tested in simulation. Not on a real chip |
 | Charging | Drawn, checked and simulated. The skin gets warm: about 41 °C in a normal room. Coils to be tuned on real ones |
 | Pulse, HRV, sleep code | Tested with made-up signals. Sleep stages with recordings from another watch: 63 of 100 minutes right |
 | Update over Bluetooth | Written. Signed, and the old firmware comes back if the new one fails. Tested on a computer, not yet over a radio |
-| Whole band on a computer | All firmware files together, from pairing to an update: 13 stories and 5 from the app pass |
+| Whole band on a computer | All firmware files together, from pairing to an update: 28 stories and those of the app pass |
 | Static and radio noise | Calculated. The band is quiet, and the skin electrodes take a 15 kV spark. Open: a spark onto the USB contact of the charger, and mains hum in the ECG |
 | First band | Not built |
 
@@ -246,6 +253,9 @@ Copyright 2026 Het Bhavsar.
 You may build, change and sell it. If you do, publish your changes to the hardware under the same licence and keep the notices. The name
 LOOPØ is not part of the licence. Other people's work in here: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
+**Certified open source hardware:** [OSHWA IN000109](https://certification.oshwa.org/in000109.html), 28 December 2026. The certificate is for version E7B, [as published on 25 December](https://github.com/Het-Bhavsar/loop0/tree/d0b037a). E8 is open under the same licences and does not have its own certificate yet.
+It says that the design is open, not that the band is safe or accurate.
+
 LOOPØ is not made by, linked to or approved by WHOOP. WHOOP is a trademark of WHOOP, Inc.
 
 ---
@@ -255,3 +265,5 @@ this is critical for building foundational health models, so open hardware with 
 all of us.
 
 — Het
+
+More of what I build: [hetbhavsar.com](https://hetbhavsar.com)

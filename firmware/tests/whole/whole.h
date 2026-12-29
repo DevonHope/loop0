@@ -35,6 +35,8 @@ extern const struct device devs[DEV_COUNT];
 #define DT_NODELABEL(a) NODE_##a
 #define DEVICE_DT_GET(n) (&devs[n])
 bool device_is_ready(const struct device *d);
+int device_init(const struct device *d);
+#define SYS_INIT(f, level, prio) int (*const sys_init_##f)(void) = f
 #define DT_CHOSEN(x) x
 #define DT_REG_ADDR(x) 0x10010000u
 #define DT_REG_SIZE(x) 0x50000u
@@ -55,6 +57,11 @@ enum { SPI_OP_MODE_MASTER, SPI_TRANSFER_MSB = 0 };
 #define SPI_WORD_SET(x) (x)
 int spi_write(const struct device *d, const struct spi_config *c, const struct spi_buf_set *t);
 int spi_transceive(const struct device *d, const struct spi_config *c, const struct spi_buf_set *t, const struct spi_buf_set *r);
+struct spi_dt_spec { int node; };
+#define SPI_DT_SPEC_GET(node, op) {node}
+bool spi_is_ready_dt(const struct spi_dt_spec *s);
+int spi_transceive_dt(const struct spi_dt_spec *s, const struct spi_buf_set *t, const struct spi_buf_set *r);
+int i2c_recover_bus(const struct device *d);
 struct i2c_dt_spec { const struct device *dev; };
 #define I2C_DT_SPEC_GET(n) {&devs[n]}
 int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v);
@@ -72,7 +79,7 @@ int32_t k_usleep(int32_t us);
 void k_busy_wait(uint32_t us);
 int64_t k_uptime_get(void);
 uint32_t k_uptime_get_32(void);
-int64_t k_uptime_ticks(void); /* 32768 a second */
+int64_t k_uptime_ticks(void); /* 1024 a second */
 uint64_t k_ticks_to_us_near64(uint64_t t);
 struct k_mutex { int held; };
 #define K_MUTEX_DEFINE(m) struct k_mutex m
@@ -94,6 +101,7 @@ struct k_work { int unused; };
 struct k_work_delayable { void (*fn)(struct k_work *); };
 void k_work_init_delayable(struct k_work_delayable *w, void (*fn)(struct k_work *));
 int k_work_schedule(struct k_work_delayable *w, k_timeout_t t);
+int k_work_reschedule(struct k_work_delayable *w, k_timeout_t t);
 typedef long atomic_t;
 static inline long atomic_get(atomic_t *a) { return *a; }
 static inline long atomic_set(atomic_t *a, long v) { long o = *a; return *a = v, o; }
@@ -153,9 +161,11 @@ uint16_t bt_gatt_get_mtu(struct bt_conn *c);
 struct bt_gatt_attr *bt_gatt_find_by_uuid(const struct bt_gatt_attr *a, uint16_t n, const struct bt_uuid *u);
 extern const struct bt_uuid uuid_hr;
 #define BT_UUID_HRS_MEASUREMENT (&uuid_hr)
+#define BT_UUID_HRS_VAL 0x180d
+#define BT_UUID_16_ENCODE(v) ((uint8_t)((v) & 0xff)), ((uint8_t)(((v) >> 8) & 0xff))
 #define BT_ATT_ERR_INVALID_OFFSET 7
 #define BT_GATT_ERR(e) (-(e))
-enum { BT_GATT_PERM_NONE, BT_GATT_PERM_READ, BT_GATT_PERM_WRITE, BT_GATT_PERM_WRITE_ENCRYPT = 8 };
+enum { BT_GATT_PERM_NONE, BT_GATT_PERM_READ, BT_GATT_PERM_WRITE, BT_GATT_PERM_READ_ENCRYPT = 4, BT_GATT_PERM_WRITE_ENCRYPT = 8 };
 enum { BT_GATT_CHRC_WRITE = 8, BT_GATT_CHRC_NOTIFY = 16 };
 struct gatt_service { const struct bt_gatt_attr *attrs; size_t n; };
 extern const struct gatt_service *gatt; /* the band's own service, as ble.c defines it */
@@ -169,14 +179,25 @@ extern const struct gatt_service *gatt; /* the band's own service, as ble.c defi
 struct bt_data { uint8_t type, len; const uint8_t *data; };
 #define BT_DATA(t, d, l) {(t), (l), (const uint8_t *)(d)}
 #define BT_DATA_BYTES(t, ...) BT_DATA(t, ((uint8_t[]){__VA_ARGS__}), sizeof((uint8_t[]){__VA_ARGS__}))
-enum { BT_DATA_FLAGS = 1, BT_DATA_UUID128_ALL = 7, BT_DATA_NAME_COMPLETE = 9, BT_LE_AD_GENERAL = 2, BT_LE_AD_NO_BREDR = 4, BT_LE_ADV_OPT_CONN = 1, BT_ID_DEFAULT = 0 };
+enum { BT_DATA_FLAGS = 1, BT_DATA_UUID16_SOME = 2, BT_DATA_UUID128_ALL = 7, BT_DATA_NAME_COMPLETE = 9, BT_LE_AD_GENERAL = 2, BT_LE_AD_NO_BREDR = 4, BT_LE_ADV_OPT_CONN = 1, BT_ID_DEFAULT = 0 };
 struct bt_le_adv_param { int opt, lo, hi; };
 #define BT_LE_ADV_PARAM(o, a, b, p) (&(struct bt_le_adv_param){o, a, b})
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *ad, size_t n, const struct bt_data *sd, size_t m);
 int bt_enable(void (*cb)(int));
 int bt_unpair(uint8_t id, const void *addr);
+#define BT_HCI_ERR_REMOTE_USER_TERM_CONN 0x13
+int bt_conn_disconnect(struct bt_conn *c, uint8_t why);
+struct bt_bond_info { int addr; };
+void bt_foreach_bond(uint8_t id, void (*f)(const struct bt_bond_info *, void *), void *u);
 int bt_bas_set_battery_level(uint8_t p);
 int settings_load(void);
+int settings_subsys_init(void);
+struct flash_area { size_t fa_size; };
+#define PARTITION_ID(x) 3
+int flash_area_open(uint8_t id, const struct flash_area **a);
+int flash_area_erase(const struct flash_area *a, long off, size_t n);
+void flash_area_close(const struct flash_area *a);
+#define SYS_REBOOT_COLD 1
 struct bt_conn_cb { void (*connected)(struct bt_conn *, uint8_t); void (*disconnected)(struct bt_conn *, uint8_t); void (*recycled)(void); };
 extern struct bt_conn_cb *conn_cb;
 #define BT_CONN_CB_DEFINE(n) \
@@ -194,6 +215,9 @@ struct img_mgmt_upload_check { struct img_mgmt_upload_req *req; };
 void mgmt_callback_register(struct mgmt_callback *c);
 bool boot_is_img_confirmed(void);
 int boot_write_img_confirmed(void);
+extern struct regs { uint32_t SCRATCH0, SCRATCH1; } *MCUCTRL; /* no reset clears them */
+#define SYS_REBOOT_WARM 0
+_Noreturn void sys_reboot(int type);
 /* Ambiq's library: the memory that is switched off */
 #define SRAM_BASEADDR 0x10000000u
 #define TCM_MAX_SIZE 0x60000u
@@ -209,6 +233,7 @@ double heart_at(double t); /* ECG in uV */
 void afe_power(bool leds);
 int afe_spi(const struct spi_buf_set *t, const struct spi_buf_set *r);
 void afe_trigger(void);
+void afe_fault(const char *what, double x); /* f = the next write to register x fails, r = resets itself, c = clock times x */
 void afe_status(char *s, size_t n);
 int nand_spi(const struct spi_buf_set *t, const struct spi_buf_set *r);
 void nand_save(const char *file), nand_load(const char *file);

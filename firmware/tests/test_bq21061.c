@@ -74,8 +74,17 @@ int main(void) {
     run(600, true, 3300, false);
     CHECK(ma() == 65 && mv() == 4200 && !lp0_bq_quiet(&b, now), "then the full current");
     CHECK(r[0x65] == 0x39, "no charging above 45 C");
-    run(3600000, true, 3300, false);
-    CHECK(ma() == 65 && !err, "held for an hour against the chip's watchdog");
+    static int looks, longest;
+    for (int i = 0, low = 0; i < 90000; i++) { /* an hour, 40 ms at a time */
+        run(40, true, 3300, false);
+        CHECK(ma() == 65 || ma() == 10, "full current or the quiet one");
+        CHECK((ma() == 10) == lp0_bq_quiet(&b, now - 40), "nothing else runs while the pack looks for metal");
+        low = ma() == 10 ? low + 1 : 0;
+        looks += low == 1;
+        longest = low > longest ? low : longest;
+    }
+    CHECK(!err, "held for an hour against the chip's watchdog");
+    CHECK(looks == 6 && longest == BQ_LOOK_MS / 40, "the pack can look for metal every 10 minutes, for 4 s");
     run(60000, true, 3300, true);
     CHECK(ma() == 10, "a band that hangs falls back to 10 mA");
     run(20000, true, 3300, false);

@@ -8,6 +8,9 @@ import 'radio.dart';
 
 enum UpdateStep { idle, sending, restarting, checking, done, back, problem }
 
+/// A restart without an update. [done] and [problem] stay until the next one, or until the band goes out of reach.
+enum RestartStep { idle, going, done, problem }
+
 /// What the app can offer: [unknown] until the band has been asked, [trial] while the band still tries the software of this app.
 enum UpdateOffer { unknown, noFile, badFile, noService, current, trial, ready }
 
@@ -16,15 +19,17 @@ class _Over implements Exception {
   const _Over();
 }
 
-/// Puts the software that comes with this app on the band. The band starts it on trial, and keeps it once it has run for half a minute with a paired phone.
-/// If that does not happen, it goes back to the old one at its next start.
+/// Puts the software that comes with this app on the band. The band starts it on trial, and keeps it once it has run for three minutes and stored a minute,
+/// with its phone connected.
+/// If that does not happen, it goes back to the old one at its next start. It also starts the band again without an update.
 class UpdateModel {
   UpdateModel(this._app, this._firmware);
   final AppModel _app;
   final Future<Uint8List?> Function() _firmware;
 
   /// How long to wait for a band that is out of reach, between two looks, for a restart to begin, and for the band to keep the new software.
-  Duration giveUp = const Duration(minutes: 3), tick = const Duration(seconds: 1), leaves = const Duration(seconds: 20), trial = const Duration(seconds: 90);
+  /// [giveUp] covers new software whose radio does not start: two changes of software, up to a minute each, and the 30 s after which the band goes back.
+  Duration giveUp = const Duration(minutes: 4), tick = const Duration(seconds: 1), leaves = const Duration(seconds: 20), trial = const Duration(minutes: 5);
 
   /// Longest wait for one answer of the band.
   Duration answer = const Duration(seconds: 10);
@@ -38,6 +43,11 @@ class UpdateModel {
   int sent = 0;
   String title = '', text = '';
   bool looking = false;
+
+  RestartStep restartStep = RestartStep.idle;
+
+  /// what went wrong with the restart
+  String restartText = '';
   bool _loaded = false, _stop = false, _installs = false;
   int _run = 0;
   BandUpdater? _updater;
@@ -49,15 +59,18 @@ class UpdateModel {
   bool get canStop => step == UpdateStep.sending && !_installs && !_stop;
   int get percent => file == null ? 0 : 100 * sent ~/ file!.size;
 
-  /// Why it can't start now, or null.
-  String? get blocked => _app.link != LinkState.connected
+  /// Why an update can't start now, or null.
+  String? get blocked => _notNow ?? ((_app.battery ?? 0) < 30 && !_app.charging ? 'The battery is under 30%. Put the band on its charger first.' : null);
+
+  /// The same for a restart. Only a band with the update service needs the power: its restart may put in new software.
+  String? get restartBlocked => _app.connected?.update == null ? _notNow : blocked;
+
+  String? get _notNow => _app.link != LinkState.connected
       ? 'The band is out of reach. Hold it near your phone.'
       : _app.reading
       ? 'A reading is running. Finish it first.'
       : _app.syncing != null
       ? 'Your days are still coming in from the band. That goes first.'
-      : (_app.battery ?? 0) < 30 && !_app.charging
-      ? 'The battery is under 30%. Put the band on its charger first.'
       : null;
 
   void _set(UpdateStep s) {
@@ -99,7 +112,7 @@ class UpdateModel {
 
   /// Compares the software in the app with the one on the band. Without software in the app the band is not even asked.
   Future<void> look() async {
-    if (running || looking) return;
+    if (running || looking || restartStep == RestartStep.going) return;
     final run = _run;
     looking = true;
     _app.changed();
@@ -164,7 +177,7 @@ class UpdateModel {
   }
 
   Future<void> start() async {
-    if (running || looking || offer != UpdateOffer.ready || blocked != null) return;
+    if (running || looking || restartStep == RestartStep.going || offer != UpdateOffer.ready || blocked != null) return;
     final run = ++_run, f = file!;
     sent = 0;
     _stop = _installs = false;
@@ -288,6 +301,80 @@ class UpdateModel {
     _app.changed();
   }
 
+  /// Starts the band again, without an update: over the update service, or with a command if the band has none.
+  /// A lost link alone proves nothing: the band has to say itself that it has just started.
+  Future<void> restart() async {
+    if (running || restartStep == RestartStep.going || restartBlocked != null) return;
+    final run = _run;
+    void say(RestartStep s, [String text = '']) {
+      restartStep = s;
+      restartText = text;
+      _app.changed();
+    }
+
+    var told = false;
+    say(RestartStep.going);
+    try {
+      while (looking) {
+        await Future<void>.delayed(tick); // the band takes one request at a time
+      }
+      late BandLink? before;
+      late int up;
+      Future<void> note() async {
+        await _app.refresh();
+        before = _app.connected;
+        up = _app.info?.uptimeS ?? 0;
+      }
+
+      if (_app.connected?.update == null) {
+        await note();
+        if (run != _run) return;
+        try {
+          await _app.restartBand();
+        } on BandError catch (e) {
+          // without an answer nobody knows whether the band heard it. How long it has been running will tell
+          if (!const {'DISCONNECTED', 'LINK_FAILED', 'TIMEOUT'}.contains(e.code)) rethrow;
+        }
+        if (run != _run) return;
+      } else {
+        await _with(run, (u) async {
+          if ((await u.state()).any((s) => s.active && !s.confirmed)) throw const UpdateError('TRIAL');
+          await note();
+          await u.restart();
+        });
+      }
+      told = true;
+      _app.alarmOnBand = false; // it forgets the alarm. The app sends it again once the band is back
+      for (var t = Duration.zero; t < leaves && _app.connected == before && run == _run; t += tick) {
+        await Future<void>.delayed(tick);
+      }
+      for (var t = Duration.zero; _app.connected == null && run == _run;) {
+        if (t >= giveUp) throw const UpdateError('LINK_FAILED');
+        await Future<void>.delayed(tick);
+        if (!_app.isAway) t += tick;
+      }
+      if (run != _run) return;
+      final again = _app.connected != before && (_app.info?.uptimeS ?? up) < up;
+      again ? say(RestartStep.done) : say(RestartStep.problem, "The band didn't restart. Try again.");
+    } on _Over {
+      return;
+    } catch (e) {
+      if (run != _run) return;
+      say(RestartStep.problem, switch (e) {
+        UpdateError(code: 'TRIAL') =>
+          'The band is trying out new software, and a restart now would bring the old one back. Keep it near your phone for a few minutes, then try again.',
+        UpdateError(code: 'BUSY') ||
+        BandError(code: 'BUSY') => "The band can't restart now. Its battery is under 30% and it is not on its charger, or a reading is running.",
+        BandError(code: 'UNKNOWN') => "The band's software is too old to be restarted from here. It needs a newer version, by cable.",
+        UpdateError(linkLost: false) || BandError() => "The band didn't restart. Try again.",
+        _ when told => "The band isn't back yet. Put it on its charger near your phone.",
+        _ => 'The band is out of reach, so it was not restarted. Hold it near your phone and try again.',
+      });
+    } finally {
+      if (run == _run && offer == UpdateOffer.unknown) unawaited(look()); // held back meanwhile
+    }
+  }
+
   /// The result has been read: back to what the app can offer.
   void read() {
     if (running) return;
@@ -301,6 +388,7 @@ class UpdateModel {
     _updater = null;
     _on = null;
     if (!running && file != null) offer = UpdateOffer.unknown;
+    if (restartStep == RestartStep.done) restartStep = RestartStep.idle;
   }
 
   /// Another band, or none.
@@ -309,6 +397,7 @@ class UpdateModel {
     linkLost();
     runs = null;
     step = UpdateStep.idle;
+    restartStep = RestartStep.idle;
   }
 
   void dispose() {

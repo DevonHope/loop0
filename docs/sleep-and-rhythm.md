@@ -2,7 +2,7 @@
 **Both learned from recordings of other devices. Neither has met a LOOPØ recording.** Every number here comes from people or recordings the model had not seen.
 
 ## Sleep stages: in the app, as an estimate
-From the minute log: average pulse, the movement flag and the asleep flag. Awake minutes are the ones the band already counts as awake; the others become light, deep or REM. The sleep score does not use the stages. The same rules in all three kits: `sdk/python/loop0/stages.py`, `sdk/js/stages.js`, `sdk/dart/lib/src/stages.dart`.
+From the minute log: average pulse, the movement flag and the asleep flag. Awake minutes are the ones the band already counts as awake; the others become light, deep or REM. The sleep score does not use the stages. They are for the longest sleep of the day only, not for naps or the other part of a night in two parts. The same rules in all three kits: `sdk/python/loop0/stages.py`, `sdk/js/stages.js`, `sdk/dart/lib/src/stages.dart`.
 
 Test: 28 of 31 people with an Apple Watch and a sleep lab, 11,684 minutes. Three were left out, more than half of their motion is missing.
 
@@ -19,7 +19,7 @@ All together 63 % of the minutes (kappa 0.39), from 52 to 82 % per person. **Cal
 Motion and pulse, the band's own motion, sleep and minute code, the log, the protocol, the kit, the Sleep screen:
 - **Real nights.** The motion and pulse of the same 28 people, played into the simulated band: 65 % of 10,410 minutes match the lab, all light would be 56 %, kappa 0.42. Every person judged by a model that never saw them. These are the minutes of the night that the band found, not the same set as in the table, so 65 is not an improvement on 63.
 - **A made-up night.** Python, JavaScript and Dart download it from the simulated band and give the same stage for every minute; the app finds the early deep sleep, the late REM and the time up.
-- **Found on the way:** the firmware logged the pulse of the last second of each minute, while the stages learned from the average of the minute. It now logs the average.
+- The firmware logs the average pulse of each minute. The stages learned from the same.
 
 Still missing: a night on a real LOOPØ. The simulated band gets the pulse as a number; how well the light sensor reads it in a sleeping person is not part of this test.
 

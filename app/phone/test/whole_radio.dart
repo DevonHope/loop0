@@ -104,6 +104,9 @@ class WholeBand implements BandRadio {
     return _process.exitCode.timeout(const Duration(seconds: 20));
   }
 
+  /// false: as with the plain firmware, the phone finds no update service
+  bool service = true;
+
   /// which phone this is; the band knows one
   int phone = 1;
   @override
@@ -163,7 +166,7 @@ class _WholeLink implements BandLink {
   }
 
   @override
-  UpdateLink get update => _WholeUpdate(this);
+  UpdateLink? get update => band.service ? _WholeUpdate(this) : null;
 }
 
 class _WholeUpdate implements UpdateLink {

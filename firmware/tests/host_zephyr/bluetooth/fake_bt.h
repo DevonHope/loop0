@@ -1,6 +1,7 @@
 /* Stand-ins for the Zephyr Bluetooth calls in app/src/ble.c. The rules that matter are Zephyr 4.5.1's own: with CONFIG_BT_SETTINGS the
  * radio has no address, and does not advertise, until settings_load has run (hci_core.c, id.c, adv.c); a pairing slot that is taken
- * stays taken until bt_unpair (keys.c). */
+ * stays taken until bt_unpair (keys.c); the radio does not start while the settings memory cannot be used (bt_enable, hci_core.c); a
+ * frame longer than the link takes is refused (att.c); disconnecting only asks, the callback comes later (conn.c). */
 #pragma once
 #include <sys/types.h>
 #include <errno.h>
@@ -32,7 +33,8 @@ void k_spin_unlock(struct k_spinlock *l, k_spinlock_key_t k);
 struct k_work { int unused; };
 struct k_work_delayable { void (*fn)(struct k_work *); };
 void k_work_init_delayable(struct k_work_delayable *w, void (*fn)(struct k_work *));
-int k_work_schedule(struct k_work_delayable *w, k_timeout_t t);
+int k_work_schedule(struct k_work_delayable *w, k_timeout_t t); /* one that waits already keeps its time */
+int k_work_reschedule(struct k_work_delayable *w, k_timeout_t t);
 typedef long atomic_t;
 static inline long atomic_get(atomic_t *a) { return *a; }
 static inline long atomic_set(atomic_t *a, long v) { long o = *a; return *a = v, o; }
@@ -55,9 +57,11 @@ uint16_t bt_gatt_get_mtu(struct bt_conn *c);
 struct bt_gatt_attr *bt_gatt_find_by_uuid(const struct bt_gatt_attr *a, uint16_t n, const struct bt_uuid *u);
 extern const struct bt_uuid uuid_hr;
 #define BT_UUID_HRS_MEASUREMENT (&uuid_hr)
+#define BT_UUID_HRS_VAL 0x180d
+#define BT_UUID_16_ENCODE(v) ((uint8_t)((v) & 0xff)), ((uint8_t)(((v) >> 8) & 0xff))
 #define BT_ATT_ERR_INVALID_OFFSET 7
 #define BT_GATT_ERR(e) (-(e))
-enum { BT_GATT_PERM_NONE, BT_GATT_PERM_READ, BT_GATT_PERM_WRITE, BT_GATT_PERM_WRITE_ENCRYPT = 8 };
+enum { BT_GATT_PERM_NONE, BT_GATT_PERM_READ, BT_GATT_PERM_WRITE, BT_GATT_PERM_READ_ENCRYPT = 4, BT_GATT_PERM_WRITE_ENCRYPT = 8 };
 enum { BT_GATT_CHRC_WRITE = 8, BT_GATT_CHRC_NOTIFY = 16 };
 struct svc { const struct bt_gatt_attr *attrs; };
 #define BT_GATT_PRIMARY_SERVICE(u) {.uuid = &(u)->uuid}
@@ -67,16 +71,31 @@ struct svc { const struct bt_gatt_attr *attrs; };
 struct bt_data { uint8_t type, len; const uint8_t *data; };
 #define BT_DATA(t, d, l) {(t), (l), (const uint8_t *)(d)}
 #define BT_DATA_BYTES(t, ...) BT_DATA(t, ((uint8_t[]){__VA_ARGS__}), sizeof((uint8_t[]){__VA_ARGS__}))
-enum { BT_DATA_FLAGS = 1, BT_DATA_UUID128_ALL = 7, BT_DATA_NAME_COMPLETE = 9, BT_LE_AD_GENERAL = 2, BT_LE_AD_NO_BREDR = 4, BT_LE_ADV_OPT_CONN = 1, BT_ID_DEFAULT = 0 };
+enum { BT_DATA_FLAGS = 1, BT_DATA_UUID16_SOME = 2, BT_DATA_UUID128_ALL = 7, BT_DATA_NAME_COMPLETE = 9, BT_LE_AD_GENERAL = 2, BT_LE_AD_NO_BREDR = 4, BT_LE_ADV_OPT_CONN = 1, BT_ID_DEFAULT = 0 };
 struct bt_le_adv_param { int opt, lo, hi; };
 #define BT_LE_ADV_PARAM(o, a, b, p) (&(struct bt_le_adv_param){o, a, b})
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *ad, size_t n, const struct bt_data *sd, size_t m);
 int bt_enable(void (*cb)(int));
 int bt_unpair(uint8_t id, const void *addr);
+#define BT_HCI_ERR_REMOTE_USER_TERM_CONN 0x13
+int bt_conn_disconnect(struct bt_conn *c, uint8_t why);
+struct bt_bond_info { int addr; };
+void bt_foreach_bond(uint8_t id, void (*f)(const struct bt_bond_info *, void *), void *u);
 int bt_bas_set_battery_level(uint8_t p);
 int settings_load(void);
+int settings_subsys_init(void);
+struct flash_area { size_t fa_size; };
+#define PARTITION_ID(x) PART_##x
+enum { PART_storage_partition = 3 };
+int flash_area_open(uint8_t id, const struct flash_area **a);
+int flash_area_erase(const struct flash_area *a, long off, size_t n);
+void flash_area_close(const struct flash_area *a);
+#define SYS_REBOOT_COLD 1
+void sys_reboot(int type);
+extern struct regs { uint32_t SCRATCH0, SCRATCH1; } *MCUCTRL; /* no reset clears them */
 struct bt_conn_cb { void (*connected)(struct bt_conn *, uint8_t); void (*disconnected)(struct bt_conn *, uint8_t); void (*recycled)(void); };
 #define BT_CONN_CB_DEFINE(n) struct bt_conn_cb n
 #define LOG_LEVEL_INF 3
 #define LOG_MODULE_REGISTER(...) extern int nothing
 #define LOG_ERR(...) (void)0
+#define LOG_INF(...) (void)0

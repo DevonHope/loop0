@@ -52,7 +52,7 @@ update: test_update.c ../app/src/update.c ../app/src/app.h host_zephyr/update/fa
 all: whole
 WHOLE=whole_band.c whole/chip_afe.c whole/chip_nand.c whole/chip_imu.c $(wildcard ../app/src/*.c) ../drivers/adpd4100.c ../drivers/mt29f4g.c ../drivers/bq21061.c ../drivers/icm45686_tap.c $(APPC) $(filter %/inv_imu_driver.c %/inv_imu_edmp.c %/inv_imu_transport.c,$(TAPC))
 whole: whole_band
-whole_band: $(WHOLE) $(wildcard whole/*.h) adpd_sim.h icm_sim.h nand_sim.h night_sim.h sim.h ../app/src/app.h
+whole_band: $(WHOLE) $(wildcard whole/*.h whole/zephyr/*.h ../drivers/*.h ../core/*.h) adpd_sim.h icm_sim.h nand_sim.h night_sim.h sim.h ../app/src/app.h
 	$(CC) $(RUBBISH) -std=c11 -D_GNU_SOURCE -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -Wno-deprecated-declarations -g -O2 -fsanitize=undefined -fno-sanitize-recover=all -Dmain=band_main -DCONFIG_USE_EMD_ICM45686=1 -Iwhole -I../app/src -I../drivers -I../core -I$(TDK) -I$(TDK)/icm456xx/imu $(PKI) $(WHOLE) -lm -o whole_band
 # The same tests on Arm's own library, as on the band: git clone -b v1.17.0 https://github.com/ARM-software/CMSIS-DSP, then make dsp CMSIS_DSP=folder
 D=$(CMSIS_DSP)/Source

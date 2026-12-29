@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Every colour, size and text style of the app. From app/README.md and the eight screen designs.
 abstract final class Tone {

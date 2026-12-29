@@ -6,6 +6,7 @@ static int bad;
 #define CHECK(c, ...) do { if (!(c)) { bad++; fprintf(stderr, "light chip model: " __VA_ARGS__); fputc('\n', stderr); } } while (0)
 #include "../adpd_sim.h"
 static bool on, supply;
+static int fail_reg = -1; /* the next write to this register is lost on the wires */
 static double wrong; /* most current ever seen on a light that should be dark */
 static void sync(void) {
     if (!on) {
@@ -27,6 +28,8 @@ void afe_power(bool leds) { sync(); supply = leds; }
 int afe_spi(const struct spi_buf_set *t, const struct spi_buf_set *r) {
     uint8_t out[600] = {0};
     sync();
+    if (!r && (t->buffers[0].buf ? ((const uint8_t *)t->buffers[0].buf)[0] << 7 | ((const uint8_t *)t->buffers[0].buf)[1] >> 1 : -1) == fail_reg)
+        return fail_reg = -1, -5;
     if (!r)
         return xfer(NULL, t->buffers[0].buf, out, t->buffers[0].len);
     const uint8_t *a = t->buffers[0].buf;
@@ -35,8 +38,17 @@ int afe_spi(const struct spi_buf_set *t, const struct spi_buf_set *r) {
     memcpy(r->buffers[1].buf, out + 2, n);
     return e;
 }
+void afe_fault(const char *what, double x) {
+    sync();
+    if (what[0] == 'f')
+        fail_reg = (int)x;
+    else if (what[0] == 'r')
+        power_up(); /* it starts again by itself, with nothing set */
+    else if (what[0] == 'c')
+        c.lf = .97e6 * x; /* its clock drifts after the start */
+}
 void afe_trigger(void) { sync(); trigger(); }
 void afe_status(char *s, size_t n) {
     sync();
-    snprintf(s, n, "afe_bad=%d afe_late=%d afe_frames=%d dark_ma=%.1f led_ma=%.1f afe_runs=%d", bad, c.late_writes, c.bad_frames, wrong, supply && c.r[0x10] & 1 ? c.seen_led : 0, c.r[0x10] & 1);
+    snprintf(s, n, "red_ma=%.1f ir_ma=%.1f afe_mode=%d afe_bad=%d afe_late=%d afe_frames=%d dark_ma=%.1f led_ma=%.1f afe_runs=%d", supply && c.r[0x10] & 1 && c.r[0x10] >> 8 ? c.ma_slot[1][1] : 0, supply && c.r[0x10] & 1 && c.r[0x10] >> 8 ? c.ma_slot[2][2] : 0, c.r[0x10], bad, c.late_writes, c.bad_frames, wrong, supply && c.r[0x10] & 1 ? c.seen_led : 0, c.r[0x10] & 1);
 }

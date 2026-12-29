@@ -26,6 +26,8 @@ abstract final class Cmd {
   static const int alarm = 15;
   static const int spo2Start = 16;
   static const int spo2Stop = 17;
+  static const int alarms = 18;
+  static const int restart = 19;
 }
 
 abstract final class Evt {
@@ -382,6 +384,54 @@ class Spo2Event {
   final int perfusionX1000;
   final int state;
   final int progressPct;
+}
+
+class AlarmEntry {
+  const AlarmEntry({required this.minute, required this.days, required this.effect});
+
+  /// Reads the first 4 bytes.
+  factory AlarmEntry.unpack(Uint8List bytes) {
+    final d = ByteData.sublistView(bytes, 0, size);
+    return AlarmEntry(minute: d.getUint16(0, Endian.little), days: d.getUint8(2), effect: d.getUint8(3));
+  }
+
+  static const int size = 4;
+
+  Uint8List pack() {
+    final d = ByteData(size);
+    d.setUint16(0, minute, Endian.little);
+    d.setUint8(2, days);
+    d.setUint8(3, effect);
+    return d.buffer.asUint8List();
+  }
+
+  final int minute;
+  final int days;
+  final int effect;
+}
+
+class AlarmsInfo {
+  const AlarmsInfo({required this.next, required this.rings, required this.count});
+
+  /// Reads the first 6 bytes.
+  factory AlarmsInfo.unpack(Uint8List bytes) {
+    final d = ByteData.sublistView(bytes, 0, size);
+    return AlarmsInfo(next: d.getUint32(0, Endian.little), rings: d.getUint8(4), count: d.getUint8(5));
+  }
+
+  static const int size = 6;
+
+  Uint8List pack() {
+    final d = ByteData(size);
+    d.setUint32(0, next, Endian.little);
+    d.setUint8(4, rings);
+    d.setUint8(5, count);
+    return d.buffer.asUint8List();
+  }
+
+  final int next;
+  final int rings;
+  final int count;
 }
 
 class RawInfo {

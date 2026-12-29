@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show Uint8List;
 import 'package:flutter/widgets.dart';
 import 'package:loop0/loop0.dart';
 
+import 'alarms.dart';
 import 'exports.dart';
 import 'history.dart';
 import 'phone.dart';
@@ -137,10 +138,17 @@ class AppModel extends ChangeNotifier {
   int? get battery => info?.batteryPct ?? store.settings['battery'] as int?;
   Goals get goals =>
       Goals(need: store.settings['need'] as int? ?? 465, highest: store.settings['highest'] as int? ?? 190, steps: store.settings['steps'] as int? ?? 8000);
-  bool get alarmOn => store.settings['alarmOn'] == true;
 
-  /// minutes after midnight
-  int get alarmMinute => store.settings['alarm'] as int? ?? 405;
+  /// The wake-up alarms, at most [Alarm.most]. Before there was a list the app kept one: that is an alarm for every day.
+  List<Alarm> get alarms => _alarms();
+  List<Alarm> _alarms({bool ringing = false}) => [
+    if (store.settings['alarms'] case final List<Object?> all)
+      for (final a in all) Alarm.unpack(a! as Map).at(clock(), ringing: ringing)
+    else if (_oldAlarm)
+      Alarm(store.settings['alarm'] as int? ?? 405, on: store.settings['alarmOn'] == true),
+  ];
+  bool get _oldAlarm => store.settings['alarmOn'] != null;
+  bool get alarmOn => alarms.any((a) => a.on);
 
   DayView get today => history.dayView(dayOf(clock()));
   bool get charging => (info?.flags ?? 0) & Flag.charging != 0;
@@ -233,6 +241,7 @@ class AppModel extends ChangeNotifier {
         still();
       }
       outdated = i.protocol < protocolVersion;
+      oneAlarm = false;
       if (!outdated) await _clocks(b, i, still);
       still();
       await _events?.cancel();
@@ -288,7 +297,12 @@ class AppModel extends ChangeNotifier {
       });
       still();
     }
-    if (!told || (i.time - now).abs() > 2) await b.setTime(clock());
+    if (!told || (i.time - now).abs() > 2) {
+      final t = clock();
+      await b.setTime(t);
+      still();
+      await store.set({'zone': t.timeZoneOffset.inMinutes});
+    }
     still();
     await store.applyFixes();
     still();
@@ -364,8 +378,8 @@ class AppModel extends ChangeNotifier {
       case AlarmEvent(:final payload):
         alarmRings = payload.isNotEmpty && payload[0] == 1;
         notifyListeners();
-        // Set tomorrow's only once the buzzing has ended: a new alarm stops the one that rings.
-        if (!alarmRings) unawaited(_quiet(_sendAlarm));
+        // Send them again only once the buzzing has ended: with older software a new alarm stops the one that rings.
+        unawaited(_quiet(alarmRings ? _onceRang : _sendAlarm));
       case Disconnected():
         _gone();
       case VariabilityEvent() || MotionSample():
@@ -448,6 +462,9 @@ class AppModel extends ChangeNotifier {
     });
   }
 
+  /// Asks the band to start again. It answers first; half a second later the link breaks.
+  Future<void> restartBand() async => await (_band ?? (throw const BandError('DISCONNECTED'))).restart();
+
   // ---- first connection
 
   /// Called once the person has said that this is their band. Pairs, and keeps it as the band of this app.
@@ -513,7 +530,7 @@ class AppModel extends ChangeNotifier {
       await store.set({'synced': unixOf(clock()), 'fixes': const <Object?>[]});
       _rebuild();
       done = true;
-      if (alarmOn && !alarmOnBand) await _quiet(_sendAlarm);
+      if (alarmOn && (!alarmOnBand || (!oneAlarm && store.settings['zone'] != zoneFor(_on, clock())))) await _quiet(_sendAlarm);
       if (update.offer == UpdateOffer.unknown) unawaited(update.look());
     } catch (_) {
       if (!_closed) _rebuild(); // what did arrive is kept; the next round goes on from there
@@ -526,36 +543,104 @@ class AppModel extends ChangeNotifier {
 
   // ---- alarm, finding, live
 
-  /// The next time the alarm should ring.
-  DateTime get nextAlarm {
-    final n = clock(), t = DateTime(n.year, n.month, n.day, alarmMinute ~/ 60, alarmMinute % 60);
-    return t.isAfter(n.add(const Duration(seconds: 5))) ? t : DateTime(n.year, n.month, n.day + 1, alarmMinute ~/ 60, alarmMinute % 60);
-  }
+  Iterable<Alarm> get _on => alarms.where((a) => a.on);
 
-  /// true when the band itself holds the alarm, so it rings without the phone
+  /// The next time one of them should ring, or null.
+  DateTime? get nextAlarm => firstOf(_on, clock());
+
+  /// true when the band itself holds the alarms, so they ring without the phone
   bool alarmOnBand = false;
   bool alarmRings = false;
 
-  /// Stops the buzzing. The band answers with an event, and then tomorrow's alarm is set.
+  /// This band's software is from before the list. It holds the next alarm only.
+  bool oneAlarm = false;
+
+  /// Stops the buzzing. The band answers with an event, and then the alarms are sent again.
   Future<void> stopAlarm() async {
     if (_band case final b?) await _quiet(() => b.setAlarm(null));
   }
 
-  Future<void> setAlarm({bool? on, int? minute}) async {
-    await store.set({'alarmOn': on ?? alarmOn, 'alarm': minute ?? alarmMinute});
+  Future<void> setAlarms(List<Alarm> all) async {
+    final now = clock(), list = [for (final a in all.take(Alarm.most)) a.at(now, fresh: true)]..sort((a, b) => a.minute - b.minute);
     alarmOnBand = false;
+    final kept = _keep(list);
     notifyListeners();
+    await kept;
     await _quiet(_sendAlarm);
   }
 
-  Future<void> _sendAlarm() async {
-    alarmOnBand = false;
-    final b = _band;
-    if (b == null || outdated || clockQuestion != null) return;
-    await b.setAlarm(alarmOn ? nextAlarm : null);
-    if (_band != b) return;
-    alarmOnBand = alarmOn;
+  Future<void> _keep(List<Alarm> all) => store.set({
+    'alarms': [for (final a in all) a.pack()],
+  });
+
+  /// One without days has rung. The band has let go of it, and so do we.
+  Future<void> _onceRang() async {
+    final all = _alarms(ringing: true);
+    if (packed(all) == packed(alarms)) return;
+    await _keep(all);
     notifyListeners();
+  }
+
+  int _sending = 0;
+
+  Future<void> _sendAlarm() async {
+    final turn = ++_sending, b = _band;
+    alarmOnBand = false;
+    if (b == null || outdated || clockQuestion != null) return;
+    bool over() => turn != _sending || _band != b;
+    try {
+      for (var i = 0; i < 3 && !oneAlarm; i++) {
+        if (store.settings['alarms'] != null) await _keep(alarms); // with the time of those that ring once
+        if (over()) return;
+        final on = _on.toList(), zone = zoneFor(on, clock());
+        if (on.isNotEmpty && store.settings['zone'] != zone) {
+          await b.setTime(clock(), Duration(minutes: zone));
+          if (over()) return;
+          await store.set({'zone': zone});
+          if (over()) return;
+        }
+        final got = await b.setAlarms([for (final a in on) AlarmEntry(minute: a.minute, days: a.days, effect: Alarm.buzz)]);
+        if (over()) return;
+        alarmRings = got.rings;
+        if (got.rings) await _onceRang();
+        if (over()) return;
+        if (_on.length != on.length) continue; // one has just rung for the only time
+        final now = clock(),
+            about = [
+              for (final s in const [-3, 0, 3]) bandRings(on, now.add(Duration(seconds: s)), zone),
+            ];
+        if (got.alarms.length == on.length && about.contains(got.next)) {
+          alarmOnBand = on.isNotEmpty;
+          if (_oldAlarm && !got.rings) await _forgetOldAlarm(b, over);
+          break;
+        }
+        await store.set({'zone': null}); // the band counts differently: tell it the time and the zone once more
+        if (over()) return;
+      }
+    } on BandError catch (e) {
+      if (e.code != 'UNKNOWN') rethrow;
+      if (over()) return;
+      oneAlarm = true;
+    }
+    if (oneAlarm) {
+      final next = firstOf(_on, clock().add(const Duration(seconds: 5)));
+      await b.setAlarm(next);
+      if (over()) return;
+      alarmOnBand = next != null;
+    }
+    notifyListeners();
+  }
+
+  /// What an earlier version of the app kept and sent as the one alarm. The list has taken its place, here and on the band.
+  Future<void> _forgetOldAlarm(Band b, bool Function() over) async {
+    final all = alarms;
+    await b.setAlarm(null);
+    if (over()) return;
+    await store.set({
+      'alarms': [for (final a in all) a.pack()],
+      'alarm': null,
+      'alarmOn': null,
+    });
   }
 
   /// Buzzes three times and runs a light down the bar. Reports which light is on.
@@ -845,20 +930,30 @@ class AppModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> eraseBand() async {
+  /// Deletes the minutes and the raw signals on the band. Returns null when both are gone. Otherwise the minutes are, and the raw signals may still be
+  /// there: then it returns the code of what went wrong.
+  Future<String?> eraseBand() async {
     final b = _band;
     if (b == null) throw const BandError('DISCONNECTED');
     if (update.running || reading) throw const BandError('BUSY');
     await b.eraseLog();
-    await _quiet(b.rawErase);
-    if (_band != b) return;
-    await store.set({'next': 0, 'fixes': const <Object?>[]});
+    if (_band == b) await store.set({'next': 0, 'fixes': const <Object?>[]});
+    try {
+      await b.rawErase();
+    } catch (e) {
+      return _code(e);
+    }
+    return null;
   }
 
   Future<void> deleteEverything() async {
     update.reset();
     await _quiet(clearExports);
-    if (_band case final b?) await _quiet(() => b.setAlarm(null).timeout(const Duration(seconds: 2)));
+    if (_band case final b?) {
+      await _quiet(() => store.set({'alarms': const <Object?>[]})); // or the end of one that rings would send them again
+      await _quiet(() => b.setAlarm(null).timeout(const Duration(seconds: 2)));
+      await _quiet(() => b.setAlarms(const []).timeout(const Duration(seconds: 2)));
+    }
     await _drop();
     await store.deleteAll();
     link = LinkState.none;

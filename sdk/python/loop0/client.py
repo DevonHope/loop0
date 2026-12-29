@@ -13,6 +13,8 @@ Spo2 = namedtuple("Spo2", "time percent ratio perfusion_pct")
 LogRecord = namedtuple("LogRecord", p.STRUCTS["LOG_RECORD"][1])
 RawInfo = namedtuple("RawInfo", p.STRUCTS["RAW_INFO"][1])
 Motion = namedtuple("Motion", p.STRUCTS["MOTION_EVENT"][1])      # x, y, z in g, uptime_ms is the band's own clock
+Alarm = namedtuple("Alarm", p.STRUCTS["ALARM_ENTRY"][1], defaults=(14,))      # minute of the local day, days: Monday 1, Tuesday 2, Wednesday 4 ... Sunday 64
+Alarms = namedtuple("Alarms", "next rings list")      # next: unix_s of the next ring, 0 = none; rings: right now
 # red_ir: (unix_s, red, infrared), only during an SpO2 reading. ppg: (unix_s, counts); acc: (unix_s, x, y, z) in g; ecg: (unix_s, microvolts). uptime_ms is the band's clock at the start
 RawPage = namedtuple("RawPage", "seq time uptime_ms ppg acc ecg red_ir")
 _ECG = {v: k for k, v in vars(p.EcgState).items() if k.isupper()}
@@ -102,6 +104,10 @@ class Band:
             await self._t.open(self._on_frame, self._lost)
         except BaseException:
             self._open = False
+            try:
+                await self._t.close()   # Python calls __aexit__ only after a start that worked
+            except Exception:
+                pass                    # the first error is the one that counts
             raise
         return self
 
@@ -186,8 +192,32 @@ class Band:
         Set the time first. The band forgets the alarm if it resets, so send it again after connecting."""
         await self.request(p.Cmd.ALARM, struct.pack("<IB", int(unix or 0), effect))
 
+    async def set_alarms(self, alarms):
+        """Up to 8 alarms that the band keeps by itself, in place of its old list; [] clears it. Each is (minute, days) or (minute, days, effect):
+        minutes after midnight, and the sum of 1 Monday, 2 Tuesday, 4 Wednesday ... 64 Sunday. Days 0 = rings once, then it is gone.
+        They go by the time zone of set_time(): set the time first. The band forgets the list if it resets, so send it again after connecting.
+        A new list does not stop an alarm that rings, set_alarm(None) does. Answers like alarms(). Older firmware: BandError UNKNOWN."""
+        a = [Alarm(*x) for x in alarms]
+        return self._alarms(await self.request(p.Cmd.ALARMS, bytes([len(a)]) + b"".join(struct.pack(p.STRUCTS["ALARM_ENTRY"][0], *x) for x in a)))
+
+    async def alarms(self):
+        """What the band holds now, and when the next one rings."""
+        return self._alarms(await self.request(p.Cmd.ALARMS))
+
+    @staticmethod
+    def _alarms(r):
+        head, one = p.STRUCTS["ALARMS_INFO"][0], p.STRUCTS["ALARM_ENTRY"][0]
+        at, rings, n = struct.unpack_from(head, r)
+        return Alarms(at, bool(rings), [Alarm(*struct.unpack_from(one, r, struct.calcsize(head) + i * struct.calcsize(one))) for i in range(n)])
+
     async def show_battery(self):
         await self.request(p.Cmd.SHOW_BATTERY)
+
+    async def restart(self):
+        """The band answers, then starts again half a second later, and the link ends. Connect again, and set the time and the alarm: it forgets both.
+        Minutes, raw signals and pairing stay. An update that waits goes in, and one still on trial goes out again.
+        Raises BandError: BUSY during a reading, and for a band with the update service also under 30 % battery off the charger. UNKNOWN from firmware 0.12.2 or older."""
+        await self.request(p.Cmd.RESTART)
 
     async def _events(self, start, stop, kinds, what=None):
         """(kind, payload, events lost just before it), until you close the band. Only `kinds` are handed over.

@@ -1,38 +1,35 @@
-import 'package:flutter/material.dart';
-import 'package:loop0/loop0.dart' show Stage;
+import 'package:material_ui/material_ui.dart';
+import 'package:loop0/loop0.dart' show Night, Stage;
 
 import '../charts.dart';
 import '../model/app_model.dart';
+import '../model/history.dart' show DayView;
 import '../theme.dart';
 import '../widgets.dart';
 import '../words.dart';
-
-/// Opens the wheel and sets the wake-up buzz.
-Future<void> chooseAlarm(BuildContext context) async {
-  final m = AppScope.read(context);
-  final v = await pickTime(
-    context,
-    title: 'Wake me with a buzz',
-    text: 'The band buzzes on your wrist, also without your phone nearby. Open the app once a day so the band knows about the next morning.',
-    value: m.alarmMinute,
-  );
-  if (v != null) await m.setAlarm(on: true, minute: v);
-}
+import 'alarms.dart';
+import 'today.dart' show open;
 
 class SleepScreen extends StatelessWidget {
   const SleepScreen({super.key});
 
+  /// One sleep in a list: when, and how long.
+  static Widget _sleep(DayView d, Night n) => Side(
+    child: MergeSemantics(
+      child: ListRow(
+        text: span(d, n),
+        trailing: Text(hours(n.asleep), style: Type.number(18, 24, weight: 600)),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    final m = AppScope.of(context), d = m.today, v = d.night, n = v?.night, best = v?.curve.lowest;
+    final m = AppScope.of(context), d = m.today, v = d.night, n = d.slept, best = v?.curve.lowest;
     return Scaffold(
       body: PageBody(
         children: [
-          Header(
-            title: 'Sleep',
-            sub: v == null || n == null ? 'Nothing from last night' : 'Last night, ${clockTime(v.at(n.start))} to ${clockTime(v.at(n.end))}',
-            close: true,
-          ),
+          Header(title: 'Sleep', sub: nightWords(d), close: true),
           Side(
             top: 34,
             child: Column(
@@ -50,7 +47,7 @@ class SleepScreen extends StatelessWidget {
                 children: [
                   for (final (i, (value, name)) in [
                     (hoursShort(n.asleep), 'asleep'),
-                    (hoursShort(d.goals.need), 'needed'),
+                    (hoursShort(n.need), 'needed'),
                     (hoursShort(n.inBed - n.asleep), 'awake in bed'),
                   ].indexed) ...[
                     if (i > 0) const SizedBox(width: 12),
@@ -70,6 +67,8 @@ class SleepScreen extends StatelessWidget {
                 ],
               ),
             ),
+            if (needWords(d) case final why?) Side(top: 20, child: Text(why, style: Type.body(16, 23))),
+            if (partWords(d) case final why?) ...[Side(top: 20, bottom: 8, child: Text(why, style: Type.body(16, 23))), for (final p in n.parts) _sleep(d, p)],
             Side(top: 34, bottom: 6, child: Text('Heart and movement', style: Type.heading)),
             Semantics(
               image: true,
@@ -94,6 +93,11 @@ class SleepScreen extends StatelessWidget {
               ),
             ] else
               Side(top: 6, child: Text('Not enough pulse last night for an estimate. Wear the band a little tighter.', style: Type.body(16, 23))),
+            if (n.naps.isNotEmpty) ...[
+              Side(top: 30, bottom: 4, child: Text('Naps', style: Type.heading)),
+              for (final p in n.naps) _sleep(d, p),
+              if (napWords(d) case final next?) Side(top: 12, bottom: 10, child: Text(next, style: Type.body(16, 23))),
+            ],
           ],
           Side(
             top: 20,
@@ -102,8 +106,8 @@ class SleepScreen extends StatelessWidget {
               above: true,
               strong: true,
               height: Gap.row,
-              trailing: Text(m.alarmOn ? clockMinutes(m.alarmMinute) : 'Off', style: Type.number(20, 26, weight: 600)),
-              onTap: () => chooseAlarm(context),
+              trailing: Text(alarmWords(m.nextAlarm), style: Type.number(20, 26, weight: 600)),
+              onTap: () => open(context, const AlarmsScreen()),
             ),
           ),
           Side(

@@ -58,6 +58,70 @@ async def pairing(w):
     await healthy(w, bond=2)
     return 'one phone only, encrypted, freed by four double taps on the pack'
 
+async def next_start(w, why, within):
+    """lets time pass until the band starts again. Returns how many seconds it had run"""
+    s = await w.status(); n = len(w.restarts); w.put('t', f'skip {within}'.encode())
+    for _ in range(1000):
+        if len(w.restarts) > n: break
+        await asyncio.sleep(.02)
+    else: raise AssertionError(f'did not start again within {within} s')
+    w.waiting.clear(); assert w.restarts[n:] == [why], w.restarts[n:]   # the answer to the skip is lost with the restart
+    await w.world('skip', 2)   # it has started the radio, or failed to
+    t = await w.status(); return (t['world'] - t['uptime']) - (s['world'] - s['uptime'])
+async def link(w, who):
+    """a phone that only connects, and stays"""
+    p = w.phone(who=who, pair=False); await p.open(lambda *_: None); return p
+
+@case
+async def a_stranger_stays(w):
+    """somebody connects and never pairs. There is one link: the owner's phone must get in all the same, and the stranger learns nothing"""
+    await w.world('wear', 1); await w.world('skip', 60); w.hr.clear(); w.battery.clear()
+    await link(w, 7); await w.world('skip', 110); assert w.gone == 0, 'a new band leaves time to pair'
+    assert not w.hr and not w.battery, f'over an open link: {len(w.hr)} heart rates, {len(w.battery)} battery figures'
+    await w.world('skip', 15); assert w.gone == 1, 'a stranger keeps a new band for ever'
+    async with loop0.Band(w.phone(who=1)) as b: await b.set_time(T0, 0); await take(b.vitals(), 3); assert w.hr, 'the paired phone gets the heart rate'
+    await w.world('skip', 2); w.hr.clear(); w.gone = 0; await link(w, 7); await w.world('skip', 28); assert w.gone == 0; await w.world('skip', 5)
+    assert w.gone == 1 and not w.hr, 'a stranger keeps the owner out'
+    async with loop0.Band(w.phone(who=1)) as b: await b.info(); await w.world('skip', 600); await b.info()
+    await healthy(w, bond=1)
+    return 'sent off after 30 s when a phone is stored, after two minutes when none is, and saw no pulse'
+
+@case
+async def a_small_link(w):
+    """a phone that never asks for more than 20 bytes at a time: told so, not left waiting. Nothing is lost once it asks for more"""
+    await learned(w)
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0); await w.world('skip', 600); await w.world('mtu', 23)
+        await fails('BUSY', b.info()); await fails('BUSY', b.ecg(10).__anext__()); await b.set_alarm(0)
+        await w.world('mtu', 185); log = await b.sync(); assert len(log) >= 10 and not b.missing, len(log); await b.info()
+    await healthy(w)
+    return 'BUSY for what does not fit, the rest works, and all of it from 72 up'
+
+@case
+async def the_radio_does_not_start(w):
+    """nobody can reach the band then, so it has to help itself: again after 30 s, then after 10 minutes, and nothing stored gets lost"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0); await w.world('skip', 600); before = {r.index: r.time for r in await b.sync()}; pages = [p.seq async for p in b.raw_sync()]
+    for how in (1, 2, 3):   # it says so at once, a moment later, never
+        await w.world('radio', how); await w.world('hang', 100); await next_start(w, 'processor watchdog', 7)
+        for wait in (30, 600): near(await next_start(w, 'by itself', wait + 60), wait, 3, f'radio fault {how}: seconds until it starts again')
+        await w.world('radio', 0); near(await next_start(w, 'by itself', 3660), 3600, 3, 'third try'); await w.world('skip', 5); assert (await w.status())['advertising'] == 1, how
+    async with loop0.Band(w.phone()) as b: after = {r.index: r.time for r in await b.sync()}; more = [p.seq async for p in b.raw_sync()]
+    assert before.items() <= after.items() and set(pages) <= set(more), 'minutes or raw pages are gone'
+    await w.world('skip', 7200); await healthy(w, bond=1, restarts=12)
+    return f'back on its third try, still paired, all {len(before)} minutes and {len(pages)} raw pages there, and quiet afterwards'
+
+@case
+async def pairing_memory_unreadable(w):
+    """Zephyr does not start the radio then. The band erases that memory and can be paired again; the minutes are elsewhere and stay"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0); await w.world('skip', 300); before = {r.index: r.time for r in await b.sync()}
+    await w.world('settings'); await w.world('hang', 100); await next_start(w, 'processor watchdog', 7); await w.world('skip', 5)
+    s = await w.status(); assert s['advertising'] == 1 and s['bond'] == -1, s
+    async with loop0.Band(w.phone()) as b: after = {r.index: r.time for r in await b.sync()}
+    assert before.items() <= after.items(); await healthy(w, bond=1, restarts=1)
+    return 'pair it again and everything is there'
+
 @case
 async def pulse(w):
     await w.world('wear', 1); worst = 0
@@ -163,6 +227,29 @@ async def taps_and_alarm(w):
     return 'one tap: nothing. Two: battery on the lights, or the alarm stops'
 
 @case
+async def alarms_for_a_week(w):
+    """the phone is there once. Then two days and a half alone: the band finds each alarm by itself, and a reset clears them"""
+    await w.world('battery', 90); await w.world('skip', 5); day = 86400; monday = 1766966400   # 29 December 2025, 00:00 UTC
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(monday + 22 * 3600, 60)   # 23:00 on Monday, an hour east
+        a = await b.set_alarms([(405, 0b0011111), (570, 0b1100000, 1), (30, 0)]); assert a.next == monday + 23 * 3600 + 1800 and not a.rings and a.list[0] == (405, 31, 14), a
+        await fails('BAD_ARGUMENT', b.set_alarms([(1440, 1)])); assert (await b.alarms()).list == a.list, 'a wrong list changes nothing'
+    async def rang_until(hours):
+        """how often it buzzed until so many hours after Monday 23:00"""
+        nonlocal t; n = (await w.status())['buzz']; await w.world('skip', hours * 3600 - t); t = hours * 3600; return (await w.status())['buzz'] - n
+    t = 0; seen = [round(await rang_until(h)) for h in (1.4, 1.7, 7.6, 7.9, 31.6, 31.9, 55.6, 55.9)]; assert all((x > 20) == bool(i % 2) for i, x in enumerate(seen)), seen
+    async with loop0.Band(w.phone()) as b:
+        a = await b.alarms(); assert a.next == monday + 4 * day + 5 * 3600 + 45 * 60 and [x.minute for x in a.list] == [405, 570], a   # the one without days is gone
+        await b.set_time(a.next - 5, 60); await b.set_alarms(a.list); await w.world('skip', 8); assert (await b.alarms()).rings, 'the clock is put right just before it'
+        await b.set_alarms(a.list); assert (await b.alarms()).rings, 'the list comes with every connection, and that must not end an alarm'
+        await b.set_time(a.next - 5, 60); await b.set_alarm(None); s = await b.alarms(); assert not s.rings and s.next == monday + 5 * day + 8 * 3600 + 1800, s   # Saturday's
+    n = (await w.status())['buzz']; await w.world('skip', 120); assert (await w.status())['buzz'] == n, 'put back a little: not a second time'
+    await w.world('hang', 100); w.put('t', b'skip 3'); await asyncio.sleep(1.0); assert w.restarts == ['processor watchdog'], w.restarts; w.waiting.clear(); await w.world('skip', 5)
+    async with loop0.Band(w.phone()) as b: a = await b.alarms(); assert not a.list and not a.next, a
+    await healthy(w, dog=1)
+    return 'four times on time without a phone, once with one, never at another time, and none left after a reset'
+
+@case
 async def one_night(w):
     """eight hours through light chip, motion chip, sleep code, log, radio and the kit's stages"""
     await w.world('wear', 1); await w.world('skip', 5)
@@ -216,6 +303,160 @@ async def a_hang(w):
     return 'dark after a second, restarted after four, pairing and log kept, the phone sets the clock again'
 
 @case
+async def restart_command(w):
+    """the phone asks for it: refused when it must not be, then the answer comes first, and minutes and pairing stay"""
+    await w.world('wear', 1); await w.world('battery', 20); await w.world('skip', 60)
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0); await fails('BUSY', b.restart()); await w.world('battery', 60); await w.world('skip', 600)
+        k = asyncio.create_task(b.spo2()); await asyncio.sleep(5 / w.speed); await fails('BUSY', b.restart()); assert await k, b.spo2_end
+        assert (await w.status())['restarts'] == 0; before = {r.index: r.time for r in await b.sync()}; up = (await b.info()).uptime_s; pages = {p.seq async for p in b.raw_sync()}
+        await b.restart()   # comes back only when the band has answered
+        for _ in range(200):
+            if w.restarts: break
+            await asyncio.sleep(.02)
+        assert w.restarts == ['the RESTART command'], w.restarts; await fails('DISCONNECTED', b.info())
+    async with loop0.Band(w.phone()) as c: i = await c.info(); after = {r.index: r.time for r in await c.sync()}; await w.world('skip', 5); more = {p.seq async for p in c.raw_sync()}
+    assert pages < more, 'the raw page that was not full is gone'
+    assert up > 600 > 60 > i.uptime_s and i.time < T0, (up, i); assert len(before) >= 10 and before.items() <= after.items(), (before, after)
+    await healthy(w, restarts=1, dog=0, pak=0, bond=1)
+    return f'refused under 30 % and during a reading, then one restart. All {len(before)} minutes, the raw signals up to the last moment and the pairing stay'
+
+@case
+async def damaged_minutes(w):
+    """seven damaged minutes at the start of the log, then a restart: every other minute still reaches the phone, and the numbers go on"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0)
+    await w.world('skip', 1200)
+    async with loop0.Band(w.phone()) as b: before = {r.index: r.time for r in await b.sync()}
+    assert len(before) >= 19 and min(before) == 0, before
+    await w.world('spoil', 7); await w.world('hang', 100); w.put('t', b'skip 7'); await asyncio.sleep(1.0); assert w.restarts == ['processor watchdog'], w.restarts; w.waiting.clear()
+    await w.world('skip', 130)
+    async with loop0.Band(w.phone()) as c: after = {r.index: r.time for r in await c.sync()}
+    good = {i: t for i, t in before.items() if i >= 7}; lost = [i for i, t in good.items() if after.get(i) != t]; assert not lost, f'lost {len(lost)} of {len(good)} good minutes'
+    assert max(after) > max(before) and not set(range(7)) & set(after), sorted(after)
+    await healthy(w, dog=1, bond=1)
+    return f'{len(good)} good minutes behind 7 damaged ones, all on the phone after a restart'
+
+@case
+async def the_radio_hangs(w):
+    """the call that starts the radio does not come back, or Zephyr stops the processor because the radio is silent. The watchdog restarts the band, and the fourth start goes on without the radio"""
+    for how in (4, 5):
+        n = len(w.restarts); await w.world('wear', 1); await w.world('radio', how); await w.world('hang', 100); w.put('t', b'skip 70')
+        for _ in range(500):
+            if len(w.restarts) >= n + 4: break
+            await asyncio.sleep(.02)
+        w.waiting.clear(); await w.world('skip', 20); s = await w.status(); assert w.restarts[n:] == ['processor watchdog'] * 4 and s['uptime'] > 20 and s['led_ma'] > 0 and not s['advertising'], (how, w.restarts, s)
+        await w.world('radio', 0); await next_start(w, 'by itself', 60); await w.world('skip', 5); s = await w.status(); assert s['advertising'] == 1, s
+        async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0)
+    return 'three starts end in it, the fourth measures without a radio, and half a minute later it tries again'
+
+@case
+async def memory_full_of_rubbish(w):
+    """the search for the end of the log then takes 11 s, and the watchdog allows 4: the band must start all the same, with its minutes"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0)
+    await w.world('skip', 600)
+    async with loop0.Band(w.phone()) as b: before = {r.index: r.time for r in await b.sync()}
+    await w.world('rubbish'); await w.world('hang', 100); w.put('t', b'skip 7'); await asyncio.sleep(3.0); assert w.restarts == ['processor watchdog'], f'{len(w.restarts)} restarts'; w.waiting.clear()
+    await w.world('skip', 90); s = await healthy(w, dog=1, pak=0, bond=1)
+    async with loop0.Band(w.phone()) as c: after = {r.index: r.time for r in await c.sync()}
+    assert len(before) >= 9 and before.items() <= after.items() and len(before) < len(after) <= len(before) + 3, (before, after)
+    return f'one restart and no more, all {len(before)} minutes still there, new ones follow'
+
+@case
+async def light_that_stays_on(w):
+    """the command that ends red, infrared or the ECG gets lost once: it must still end, and nobody is told a fault"""
+    await learned(w)
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0)
+        for reg in (0x10, 0x0D):                                    # the first write of the command, and a later one
+            todo = [reg]
+            def half(pct):
+                if pct > 50 and todo: asyncio.ensure_future(w.world('light_chip', 1, todo.pop()))
+            r = await b.spo2(progress=half); assert r and not todo, (r, b.spo2_end, todo, reg)
+            await w.world('skip', 5); s = await w.status()
+            assert s['red_ma'] == s['ir_ma'] == 0 and s['afe_runs'] and s['led_ma'] > 0, f'after blood oxygen: {s}'
+        async def finger(): await asyncio.sleep(3 / w.speed); await w.world('finger', 1)
+        k = asyncio.create_task(finger()); n = 0
+        async for x in b.ecg(5):
+            n += 1
+            if n == 30: await w.world('light_chip', 1, 0x10)
+        await k; assert b.ecg_end == 'FINISHED', b.ecg_end; await w.world('finger', 0); await w.world('skip', 5); s = await w.status(); assert s['afe_mode'] == 1, f'the ECG runs on: {s}'
+        assert not (await b.info()).flags & P.Flag.SENSOR_FAULT, 'one lost message is no fault'
+    await healthy(w)
+    return 'red, infrared and the ECG end, also when the command is lost once'
+
+@case
+async def light_chip_restarts(w):
+    await w.world('wear', 1); await w.world('skip', 60)
+    async with loop0.Band(w.phone()) as b:
+        assert (await b.info()).flags & P.Flag.WORN
+        await w.world('light_chip', 2); await w.world('skip', 6); s = await w.status()
+        assert (await b.info()).flags & P.Flag.SENSOR_FAULT and s['led_ma'] == 0, 'the phone is told, the light is off'
+        await w.world('skip', 40); i = await b.info(); assert i.flags & P.Flag.WORN and not i.flags & P.Flag.SENSOR_FAULT, i
+    await healthy(w, restarts=0)
+    return 'the light sensor resets itself: told after 2 s, a pulse again within 40'
+
+async def pause_in_ecg(w): await asyncio.sleep(3 / w.speed); await w.world('finger', 1); await asyncio.sleep(9 / w.speed); await w.world('hang', 1.2)
+
+@case
+async def slow_moments(w):
+    """the main loop stops for one to four seconds, whatever the reason: the pulse is back soon, and nothing is a fault"""
+    await learned(w); await w.world('wear', 1)
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0); await w.world('skip', 60)
+        for s in (.3, 1.5, 2.5, 3.5):
+            await w.world('hang', s); await w.world('skip', s + 25); v = await take(b.vitals(), 10)
+            assert all(x.hr_x10 and abs(x.hr_x10 / 10 - 62) < 4 and not x.flags & P.Flag.SENSOR_FAULT for x in v), (s, v)
+        w.hr.clear()
+        for _ in range(40): await w.world('hang', .3); await w.world('skip', 1)       # a third of the time gone, for 40 s: lost samples must not make the pulse fast
+        v = [x.hr_x10 / 10 for x in (await take(b.vitals(), 3)) if x.hr_x10]; assert v and max(abs(x - 62) for x in v) < 5 and max(abs(h - 62) for h in w.hr) < 8, (v, w.hr)
+        await w.world('skip', 5); k = asyncio.create_task(pause_in_ecg(w)); n = 0
+        async for s in b.ecg(20): n += len(s)
+        await k; assert b.ecg_end == 'FINISHED' and b.ecg_missing and abs(n + b.ecg_missing - 5000) <= 64, (b.ecg_end, b.ecg_missing, n)
+    await w.world('finger', 0); await healthy(w, restarts=0)
+    return f'pauses of 0.3 to 3.5 s: the pulse is back within 25 s, right even with a pause every second. An ECG keeps its time: {n} samples and a hole of {b.ecg_missing}'
+
+@case
+async def erase_while_worn(w):
+    """a month of minutes is erased, a sector every second, and each stops the main loop for 50 ms: the pulse must stay right"""
+    await w.world('wear', 1); await w.world('skip', 60); await w.world('rubbish', 60)
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0); await b.erase_log(); v = [x.hr_x10 / 10 for x in await take(b.vitals(), 90)]
+        assert all(v) and max(abs(x - 62) for x in v) < 4, (min(v), max(v))
+        await w.world('skip', 60); assert (await b.info()).flags & P.Flag.WORN
+    await healthy(w, restarts=0)
+    return f'60 sectors erased while worn, pulse {min(v):.1f} to {max(v):.1f} for a true 62'
+
+@case
+async def log_memory_dies(w):
+    """the chip of the minute log stops answering, and then does not answer at the start: one restart, and the band goes on without its log. Later it is back"""
+    await w.world('wear', 1); await w.world('skip', 3)
+    async with loop0.Band(w.phone()) as b: await b.set_time(T0, 0)
+    await w.world('skip', 300)
+    async with loop0.Band(w.phone()) as b: before = await b.sync()
+    await w.world('nor', 0); w.put('t', b'skip 70'); await asyncio.sleep(6); assert w.restarts == ['processor watchdog'], w.restarts; w.waiting.clear()
+    await w.world('skip', 130); s = await w.status(); assert s['restarts'] == 1, s
+    async with loop0.Band(w.phone()) as b:
+        assert [x for x in await take(b.vitals(), 5) if abs(x.hr_x10 / 10 - 62) < 5]; assert (await fails('NO_SENSOR', b.sync()))
+        await w.world('nor', 1); await w.world('skip', 130); after = {r.index: r.time for r in await b.sync()}
+    assert len(before) >= 4 and all(after.get(r.index) == r.time for r in before) and len(after) > len(before), (before, after)
+    return f'one restart, pulse without the log, and all {len(before)} old minutes when the chip answers again'
+
+@case
+async def calm_heart(w):
+    """a steady heart: the light chip's clock runs a little faster or slower than ours, and no sample may get lost over it"""
+    await w.world('wear', 1); await w.world('heart', 60, 10); out = []
+    async with loop0.Band(w.phone()) as b:
+        await b.set_time(T0, 0)
+        for drift in (.998, 1, 1.002):
+            await w.world('light_chip', 3, drift); await w.world('skip', 90)
+            h = [x.rmssd_x10 / 10 for x in await take(b.hrv(), 420) if x.rmssd_x10]; assert len(h) >= 5, h
+            m = sum(h) / len(h); near(m, 14.1, 2, f'variability with the clock at {drift}'); out.append(f'{m:.1f}')
+    await healthy(w)
+    return f'variability 14.1 ms read as {", ".join(out)} with the clock 0.2 % slow, right and fast'
+
+@case
 async def charging(w):
     await w.world('wear', 1); await w.world('battery', 40); await w.world('skip', 60); await w.world('pack', 1); await w.world('skip', 2.5); s = await w.status(); quiet = s['charge_ma']; assert quiet <= 10 and not s['lamps'], 'the pack looks for metal in its first 2 s'
     await w.world('skip', 60); s = await w.status(); assert s['charge_ma'] == 50 and s['lamps'] and s['battery'] < 42, s; assert s['led_ma'] == 0, 'no pulse light on the pack'
@@ -229,6 +470,8 @@ async def run(names):
     conf = (HERE / '../app/prj.conf').read_text(); k = (HERE / '../app/Kconfig').read_text(); h = (HERE / 'whole/whole.h').read_text(); val = lambda n: int(re.search(rf'#define CONFIG_{n} (\d+)', h)[1])
     for n in ('BT_PERIPHERAL_PREF_LATENCY', 'BT_PERIPHERAL_PREF_TIMEOUT'): assert f'CONFIG_{n}={val(n)}\n' in conf + '\n', n
     for n in ('LOOP0_CHARGE_MA', 'LOOP0_CHARGE_MV'): assert re.search(rf'config {n}\n(?:\t.*\n)*?\tdefault {val(n)}\n', k), n
+    assert 'CONFIG_MCUMGR_GRP_IMG_ALLOW_CONFIRM_NON_ACTIVE_SLOT=n\n' in (HERE / '../app/update.conf').read_text(), 'a phone could keep firmware that never ran'
+    assert 'CONFIG_REBOOT=y\n' in conf, 'the plain build has no restart of its own'
     todo = [c for c in CASES if not names or c.__name__ in names]; gate = asyncio.Semaphore(min(6, os.cpu_count() or 2)); bad = 0
     async def one(c):
         nonlocal bad
@@ -236,7 +479,7 @@ async def run(names):
             t = time.time()
             with tempfile.TemporaryDirectory() as d:
                 try:
-                    async with Whole(d, speed=60 if c is variability else 20, loud=len(todo) == 1) as w: r = await asyncio.wait_for(c(w), 240)
+                    async with Whole(d, speed=60 if c in (variability, calm_heart) else 20, loud=len(todo) == 1) as w: r = await asyncio.wait_for(c(w), 240)
                     print(f'  ok    {c.__name__.replace("_", " "):16} {r}  ({time.time() - t:.0f} s)', flush=True)
                 except Exception as e:
                     if len(todo) == 1: traceback.print_exc()

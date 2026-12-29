@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -79,7 +79,7 @@ class _LoopAppState extends State<LoopApp> with WidgetsBindingObserver {
     final store = Store(_folder(demo));
     await store.load();
     final given = demo ? widget.demoRadio?.call() : null;
-    if (given != null && store.settings['band'] == null) await store.set({'band': 'demo', 'alarmOn': true});
+    if (given != null && store.settings['band'] == null) await store.set({'band': 'demo', 'alarms': DemoRadio.alarms});
     final radio = given ?? (demo ? await DemoRadio.of(store, clock: widget.clock) : widget.radio);
     if (radio is DemoRadio) radio.rightWrist = () => store.settings['wrist'] == Wrist.right.name;
     final m = AppModel(radio: radio, store: store, clock: widget.clock, demo: demo, onSwitch: (d) => unawaited(_switch(d)));

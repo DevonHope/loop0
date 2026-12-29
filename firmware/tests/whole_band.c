@@ -110,22 +110,28 @@ static void sleep_until(int64_t t) {
     swapcontext(&th[me].c, &home);
     running = me;
 }
+static int64_t rel(int64_t d) { /* a sleep ends on a tick of 1/1024 s, one later than asked: timeout.c of Zephyr */
+    double tick = 1e9 / 1024;
+    return (int64_t)((floor(ns / tick) + ceil(d / tick) + 1) * tick) + 1;
+}
 int32_t k_sleep(k_timeout_t t) { return sleep_until(t.at ? t.ms * 1000000 : ns + t.ms * 1000000), 0; }
-int32_t k_msleep(int32_t ms) { return sleep_until(ns + ms * 1000000LL), 0; }
-int32_t k_usleep(int32_t us) { return sleep_until(ns + us * 1000LL), 0; }
+int32_t k_msleep(int32_t ms) { return sleep_until(rel(ms * 1000000LL)), 0; }
+int32_t k_usleep(int32_t us) { return sleep_until(rel(us * 1000LL)), 0; }
 void k_busy_wait(uint32_t us) { ns += us * 1000LL; }
 int64_t k_uptime_get(void) { return ns / 1000000; }
 uint32_t k_uptime_get_32(void) { return (uint32_t)(ns / 1000000); }
-int64_t k_uptime_ticks(void) { return ns += 2000, (int64_t)(ns * 32768.0 / 1e9); }
-uint64_t k_ticks_to_us_near64(uint64_t t) { return (t * 1000000 + 16384) / 32768; }
+int64_t k_uptime_ticks(void) { return ns += 2000, (int64_t)(ns * 1024.0 / 1e9); }
+uint64_t k_ticks_to_us_near64(uint64_t t) { return (t * 1000000 + 512) / 1024; }
+static int lockers; /* who waits gets it at once, before the one that gave it back */
 int k_mutex_lock(struct k_mutex *m, k_timeout_t t) { /* waits its turn, as on the band */
     (void)t;
-    while (m->held)
-        sleep_until(ns + 100000);
+    for (lockers++; m->held;)
+        sleep_until(ns + 10000);
+    lockers--;
     held++;
     return m->held = 1, 0;
 }
-int k_mutex_unlock(struct k_mutex *m) { MUST(m->held, "unlocked twice"); held--; return m->held = 0; }
+int k_mutex_unlock(struct k_mutex *m) { MUST(m->held, "unlocked twice"); held--, m->held = 0; if (lockers) sleep_until(ns + 20000); return 0; }
 int k_spin_lock(struct k_spinlock *l) { MUST(!l->held, "spin lock taken twice"); return l->held = 1; }
 void k_spin_unlock(struct k_spinlock *l, int k) { (void)k; l->held = 0; }
 unsigned irq_lock(void) { return 0; }
@@ -134,10 +140,25 @@ void k_thread_create(struct k_thread *t, char *s, size_t n, void (*f)(void *, vo
     (void)t, (void)s, (void)n, (void)a, (void)b, (void)c, (void)prio, (void)opt, (void)d;
     spawn(f);
 }
-static struct k_work_delayable *work;
-static int64_t work_at = -1;
-void k_work_init_delayable(struct k_work_delayable *w, void (*fn)(struct k_work *)) { w->fn = fn; work = w; }
-int k_work_schedule(struct k_work_delayable *w, k_timeout_t t) { (void)w; return work_at = ns + t.ms * 1000000, 1; }
+static struct { struct k_work_delayable *w; int64_t at; } jobs[4] = {{0, -1}, {0, -1}, {0, -1}, {0, -1}};
+void k_work_init_delayable(struct k_work_delayable *w, void (*fn)(struct k_work *)) {
+    int i = 0;
+    while (jobs[i].w)
+        MUST(++i < 4, "too many jobs");
+    w->fn = fn, jobs[i].w = w, jobs[i].at = -1;
+}
+int k_work_reschedule(struct k_work_delayable *w, k_timeout_t t) {
+    int i = 0;
+    while (jobs[i].w != w)
+        MUST(++i < 4, "a job that was never set up");
+    return jobs[i].at = ns + t.ms * 1000000, 1;
+}
+int k_work_schedule(struct k_work_delayable *w, k_timeout_t t) { /* one that waits already keeps its time */
+    for (int i = 0; i < 4; i++)
+        if (jobs[i].w == w && jobs[i].at >= 0)
+            return 0;
+    return k_work_reschedule(w, t);
+}
 /* ---------- what outlives a restart */
 #define SLOT 984000
 static struct keep {
@@ -148,6 +169,10 @@ static struct keep {
     int bond, minor[2]; /* the paired phone, -1 = none; firmware in both places */
     size_t len[2];
     int restarts, dog, pak; /* and why */
+    bool nor_dead; /* the minute log's flash reads as busy for ever */
+    int radio_bad, radio_minor; /* see world(): the radio of this firmware does not start */
+    bool spoiled; /* the memory for address and pairing cannot be read */
+    struct regs regs;
     uint8_t slot[2][SLOT];
     uint8_t nor[8 << 20];
 } *keep;
@@ -179,6 +204,7 @@ static void restart(const char *why) {
     execv(args[0], args);
     die("start again: %s", strerror(errno));
 }
+_Noreturn void sys_reboot(int type) { MUST(type == SYS_REBOOT_COLD || held == 1, "a restart in the middle of something"); restart(type == SYS_REBOOT_WARM ? "the RESTART command" : "by itself"); abort(); }
 /* ---------- the phone's side of the wire */
 static void put(const void *b, size_t n) {
     for (const uint8_t *p = b; n;) {
@@ -213,17 +239,25 @@ struct bt_conn_cb *conn_cb;
 const struct bt_uuid uuid_hr = {2};
 static struct bt_gatt_attr hr_attr = {.uuid = &uuid_hr};
 static void (*on_ready)(int);
+static int64_t oops_at = -1; /* Zephyr gives the radio up and stops the processor */
 static bool have_address, advertising, listening;
 static struct bt_conn link_;
 static double loss; /* share of the meetings that fail */
 static int lost_in_a_row, dropped;
-static int64_t next_event, talk_until, recycled_at = -1;
+static int64_t next_event, talk_until, recycled_at = -1, cut_at = -1;
+static int mtu = 247;
 static struct packet { char kind; uint16_t n; void (*f)(struct bt_conn *, void *); uint8_t b[520]; } up[32], down[64];
 static int up_n, down_n;
-int bt_enable(void (*cb)(int)) { return on_ready = cb, 0; }
+struct regs *MCUCTRL;
+static int radio_fails(void) { return keep->radio_minor && keep->radio_minor != fw_minor ? 0 : keep->radio_bad; }
+int settings_subsys_init(void) { return keep->spoiled ? -EDEADLK : 0; }
+int bt_enable(void (*cb)(int)) { if (radio_fails() == 4) k_msleep(94000); if (radio_fails() == 5) oops_at = ns + 10000000000LL; return keep->spoiled ? -EDEADLK : radio_fails() == 1 ? -ENODEV : (on_ready = cb, 0); }
+int flash_area_open(uint8_t id, const struct flash_area **a) { static const struct flash_area it = {0x4000}; MUST(id == 3, "wrong partition"); return *a = &it, 0; }
+int flash_area_erase(const struct flash_area *a, long off, size_t n) { MUST(off == 0 && n == a->fa_size, "not all of it"); return keep->spoiled = false, keep->bond = -1, 0; }
+void flash_area_close(const struct flash_area *a) { (void)a; }
 int settings_load(void) { return have_address = true, 0; }
 int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *a, size_t n, const struct bt_data *s, size_t m) {
-    MUST(p->opt == BT_LE_ADV_OPT_CONN && n == 2 && m == 1, "advertising");
+    MUST(p->opt == BT_LE_ADV_OPT_CONN && n == 3 && m == 1, "advertising");
     size_t len = 0;
     for (size_t i = 0; i < n; i++)
         len += a[i].len + 2u;
@@ -235,7 +269,7 @@ int bt_le_adv_start(const struct bt_le_adv_param *p, const struct bt_data *a, si
 struct bt_conn *bt_conn_ref(struct bt_conn *c) { MUST(c->refs > 0, "connection used after it was freed"); return c->refs++, c; }
 void bt_conn_unref(struct bt_conn *c) { MUST(c->refs-- > 0, "connection given back twice"); }
 int bt_conn_get_security(const struct bt_conn *c) { return c->security; }
-uint16_t bt_gatt_get_mtu(struct bt_conn *c) { (void)c; return 247; }
+uint16_t bt_gatt_get_mtu(struct bt_conn *c) { (void)c; return (uint16_t)mtu; }
 struct bt_gatt_attr *bt_gatt_find_by_uuid(const struct bt_gatt_attr *a, uint16_t n, const struct bt_uuid *u) { (void)a, (void)n; return u == &uuid_hr ? &hr_attr : NULL; }
 static int queue(struct packet *q, int *n, int max, char kind, const void *b, size_t len, void (*f)(struct bt_conn *, void *)) {
     if (*n == max)
@@ -253,12 +287,17 @@ int bt_gatt_notify_cb(struct bt_conn *c, struct bt_gatt_notify_params *p) {
     bool hr = p->attr == &hr_attr;
     if (!hr && (!listening || c->security < BT_SECURITY_L2))
         return -EINVAL;
+    if (p->len > mtu - 3)
+        return -ENOMEM;
     MUST(down_n < CONFIG_BT_ATT_TX_COUNT, "Zephyr would block here for up to 30 s, longer than the watchdog waits");
     return queue(down, &down_n, 64, hr ? 'H' : 'N', p->data, p->len, p->func);
 }
 int bt_bas_set_battery_level(uint8_t p) { return link_.up ? queue(down, &down_n, 64, 'B', &p, 1, NULL) : 0; }
 int bt_unpair(uint8_t id, const void *a) { (void)id; MUST(!a, "all phones"); keep->bond = -1; if (link_.up) link_.up = false, recycled_at = ns + 100000000; return 0; }
+int bt_conn_disconnect(struct bt_conn *c, uint8_t why) { MUST(why == 0x13, "reason"); return c->up ? cut_at = ns + 50000000, 0 : -ENOTCONN; }
+void bt_foreach_bond(uint8_t id, void (*f)(const struct bt_bond_info *, void *), void *u) { (void)id; if (keep->bond >= 0) f(&(struct bt_bond_info){0}, u); }
 static void hang_up_link(uint8_t why) {
+    cut_at = -1;
     if (!link_.refs)
         return;
     link_.up = false;
@@ -470,7 +509,16 @@ static void smp_take(const uint8_t *b, size_t n) {
 /* ---------- pins, buses, small parts */
 extern struct icm45686_data imu_data;
 const struct device devs[DEV_COUNT] = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 0}, {6, &imu_data}, {7, 0}, {8, 0}, {9, 0}};
-bool device_is_ready(const struct device *d) { return d != NULL; }
+static bool nor_on; /* its driver is started by the band's own code */
+static void nor_hang(void) { while (keep->nor_dead) k_msleep(50); } /* Zephyr waits without end for a chip that reads as busy */
+bool device_is_ready(const struct device *d) { return d && (d->id != DEV_log_flash || nor_on); }
+int device_init(const struct device *d) { MUST(d->id == DEV_log_flash && !nor_on, "started twice"); return nor_hang(), nor_on = true, 0; }
+bool spi_is_ready_dt(const struct spi_dt_spec *s) { return s->node == DEV_log_flash; }
+int spi_transceive_dt(const struct spi_dt_spec *s, const struct spi_buf_set *t, const struct spi_buf_set *r) {
+    MUST(s->node == DEV_log_flash && t->count == 1 && t->buffers[0].len == 1 && *(uint8_t *)t->buffers[0].buf == 5 && r->count == 2 && r->buffers[1].len == 1, "only asks for its status");
+    return *(uint8_t *)r->buffers[1].buf = keep->nor_dead ? 0xFF : 0, 0;
+}
+int i2c_recover_bus(const struct device *d) { MUST(d->id == NODE_i2c5, "wrong bus"); return 0; }
 static bool pin[P_COUNT], gpak_on;
 static int64_t kicked = -1, fed = -1;
 static double lit; /* seconds with light */
@@ -512,15 +560,16 @@ int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *
 int i2c_reg_write_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t v) { MUST(d->id == NODE_i2c5, "wrong bus"); return bq_awake(a) ? bq_heard = ns, bq[reg] = v, 0 : -EIO; }
 static void bq_defaults(void) { memset(bq, 0, sizeof bq), bq[0x12] = 0x3C, bq[0x13] = 8, bq[0x14] = 2, bq[0x65] = 0x27; }
 uint32_t am_hal_pwrctrl_sram_config(am_hal_pwrctrl_sram_memcfg_t *c) { (void)c; return 0; }
-int flash_read(const struct device *d, long a, void *b, size_t n) { (void)d; MUST(a >= 0 && a + n <= sizeof keep->nor, "log address"); memcpy(b, keep->nor + a, n); return 0; }
+int flash_read(const struct device *d, long a, void *b, size_t n) { (void)d; MUST(nor_on && a >= 0 && a + n <= sizeof keep->nor, "log address"); nor_hang(); ns += (int64_t)(n + 6) * 1000; memcpy(b, keep->nor + a, n); return 0; } /* 8 MHz: 2 bytes for its status, 4 for command and address */
 int flash_write(const struct device *d, long a, const void *b, size_t n) {
     (void)d;
-    MUST(a >= 0 && a + n <= sizeof keep->nor, "log address");
+    MUST(nor_on && a >= 0 && a + n <= sizeof keep->nor, "log address");
+    nor_hang();
     for (size_t i = 0; i < n; i++)
         keep->nor[a + (long)i] &= ((const uint8_t *)b)[i];
     return 0;
 }
-int flash_erase(const struct device *d, long a, size_t n) { (void)d; MUST(a % 4096 == 0 && n % 4096 == 0, "erase"); memset(keep->nor + a, 0xFF, n); return 0; }
+int flash_erase(const struct device *d, long a, size_t n) { (void)d; MUST(nor_on && a % 4096 == 0 && n == 4096, "erase"); nor_hang(); memset(keep->nor + a, 0xFF, n); k_msleep(50); return 0; } /* 45 ms, asked every 50 */
 static bool motor = true, lamps = true; /* Zephyr starts both drivers awake */
 static uint8_t lamp[4], seen_lamp[4];
 int led_set_brightness(const struct device *d, uint32_t ch, uint8_t pct) {
@@ -557,7 +606,7 @@ int sensor_channel_get(const struct device *d, enum sensor_channel c, struct sen
             v[i] = value(g_now[i] * 9.80665);
     else {
         MUST(c == SENSOR_CHAN_AMBIENT_TEMP, "channel");
-        *v = value(body.temp);
+        *v = value(body.temp + ns / 10000000000 % 2 * .01); /* the last digit flickers, as on a real one */
     }
     return 0;
 }
@@ -588,9 +637,21 @@ static void world(char *s) {
     else if (DO("battery")) battery = a;
     else if (DO("night")) night_from = ns;
     else if (DO("weak")) loss = a;
+    else if (DO("light_chip")) afe_fault(a == 1 ? "f" : a == 2 ? "r" : "c", b);
     else if (DO("tap")) {
         if (imu_tapped((int)a) && on_tap)
             on_tap(NULL, NULL), taps_seen++;
+    } else if (DO("spoil")) { /* one wrong bit in each of the first records of the minute log */
+        for (int i = 0; i < (int)a; i++)
+            keep->nor[i * LP0_REC + 10] ^= 1;
+    } else if (DO("mtu")) mtu = (int)a;
+    else if (DO("radio")) keep->radio_bad = (int)a, keep->radio_minor = (int)b; /* from the next start on. 1: it says so at once, 2: a moment later, 3: never, 4: it hangs, 5: never, and Zephyr stops the processor after 10 s. Second number: only in firmware 0.b */
+    else if (DO("settings")) keep->spoiled = true;
+    else if (DO("rubbish")) { /* the minute log's memory, all but the first sector, or so many sectors */
+        for (size_t i = 4096; i < (a ? 4096 * (size_t)(a + 1) : sizeof keep->nor); i++)
+            keep->nor[i] = (uint8_t)(rand() >> 7);
+    } else if (DO("nor")) { /* 0 = dead */
+        keep->nor_dead = !a;
     } else if (DO("hang")) { /* the main loop stops for so long */
         th[0].wake = ns + (int64_t)(a * 1e9);
     } else if (DO("lamps")) {
@@ -598,7 +659,7 @@ static void world(char *s) {
         memcpy(seen_lamp, lamp, 4);
         return;
     } else if (DO("status")) {
-        char p[200], q[200];
+        char p[300], q[200];
         afe_status(p, sizeof p), nand_status(q, sizeof q);
         answer("uptime=%.2f world=%.2f lit=%.2f buzz=%d motor=%d lamps=%d charge_ma=%.2f bond=%d advertising=%d minor=%d trial=%d kept=%d restarts=%d dog=%d pak=%d dropped=%d battery=%.1f %s %s", ns * 1e-9,
                keep->world_s + ns * 1e-9, lit, played, motor, lamps, charge_ma(), keep->bond, advertising, keep->minor[0], keep->trial, keep->kept, keep->restarts, keep->dog, keep->pak, dropped, battery, p, q);
@@ -663,6 +724,7 @@ static void listen_in(int wait_ms) {
     memmove(q, q + at, n - at);
     n -= at;
 }
+static int due(void) { for (int k = 0; k < 4; k++) if (jobs[k].at >= 0 && jobs[k].at <= ns) return k; return -1; }
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec * 1e-9; }
 static void band_thread(void *a, void *b, void *c) { (void)a, (void)b, (void)c; band_main(); }
 int main(int n, char **v) {
@@ -687,10 +749,13 @@ int main(int n, char **v) {
             keep->len[0] = fread(keep->slot[0], 1, SLOT, w), keep->minor[0] = keep->slot[0][21], fclose(w);
     }
     fw_minor = keep->minor[0];
+    MCUCTRL = &keep->regs;
     nand_load(in("nand"));
     bq_defaults();
     imu_power();
     afe_power(false);
+    extern int (*const sys_init_dog_start)(void), (*const sys_init_bus_free)(void);
+    sys_init_dog_start(), sys_init_bus_free();
     spawn(band_thread);
     spawn(radio_thread);
     double t0 = wall();
@@ -706,7 +771,8 @@ int main(int n, char **v) {
                 at = th[k].wake, next = k;
         if (gpak_on && kicked + 1000000001LL < at) at = kicked + 1000000001LL, next = -1; /* the watchdog chip counts by itself */
         if (!held) {
-            if (work_at >= 0 && work_at < at) SOON(work_at);
+            for (int k = 0; k < 4; k++) if (jobs[k].at >= 0 && jobs[k].at < at) SOON(jobs[k].at);
+            SOON(cut_at);
             SOON(recycled_at);
             SOON(reboot_at);
             if (link_.refs && next_event < at) SOON(next_event);
@@ -734,6 +800,7 @@ int main(int n, char **v) {
             battery = battery > 100 ? 100 : battery < 0 ? 0 : battery;
             if (pack && ns - bq_heard > 25000000000LL) bq_defaults(); /* its own watchdog */
             gpak();
+            if (oops_at >= 0 && ns >= oops_at) th[0].wake = INT64_MAX; /* nothing feeds the watchdog any more */
             if (fed >= 0 && ns - fed > 4000000000LL) keep->dog++, restart("processor watchdog");
             if (kicked >= 0 && ns - kicked > 8000000000LL) keep->pak++, restart("GreenPAK");
         }
@@ -742,12 +809,15 @@ int main(int n, char **v) {
             running = next;
             swapcontext(&home, &th[next].c);
             running = -1;
-            if (on_ready && !held) { void (*r)(int) = on_ready; on_ready = NULL; r(0); }
+            if (on_ready && !held) { void (*r)(int) = on_ready; on_ready = NULL; if (radio_fails() != 3 && radio_fails() != 5) r(radio_fails() ? -5 : 0); }
         } else if (reboot_at >= 0 && reboot_at <= ns) {
             restart("asked for by the phone");
-        } else if (work_at >= 0 && work_at <= ns) {
-            work_at = -1;
-            work->fn(NULL);
+        } else if (cut_at >= 0 && cut_at <= ns) {
+            hang_up_link(0x16);
+        } else if (due() >= 0) {
+            int k = due();
+            jobs[k].at = -1;
+            jobs[k].w->fn(NULL);
         } else if (recycled_at >= 0 && recycled_at <= ns) {
             recycled_at = -1;
             if (link_.refs) hang_up_link(0x16);

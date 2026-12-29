@@ -36,13 +36,15 @@ typedef struct {
 void lp0_motion_push(lp0_motion_t *m, float ax_g, float ay_g, float az_g); /* 25 Hz */
 #define LP0_MOVING 0.06f /* activity above this: LP0_FLAG_MOVING */
 
-/* The pulse of the minute log: the average of the seconds with a clear pulse. The sleep stages learned from such averages. */
+/* The pulse of the minute log: the average of the seconds with a clear pulse. The sleep stages learned from such averages.
+ * Fewer clear seconds than this and the minute has none: noise looks like a pulse for a second or two, now and then. */
+#define LP0_MINUTE_CLEAR 10
 typedef struct {
     uint32_t sum;
     uint16_t n;
 } lp0_minute_t;
 void lp0_minute_push(lp0_minute_t *m, uint16_t hr_x10); /* once a second, 0 without a clear pulse */
-uint16_t lp0_minute_take(lp0_minute_t *m);              /* bpm x 10, 0 without any, and starts the next minute */
+uint16_t lp0_minute_take(lp0_minute_t *m);              /* bpm x 10, 0 without enough, and starts the next minute */
 
 #define LP0_ECG_HZ 250
 typedef struct {
@@ -68,12 +70,13 @@ typedef struct {
     const lp0_flash_t *f;
     uint32_t next, first, slots, per;
     uint32_t wipe, wipe0; /* sectors still to erase after lp0_log_clear, and where it began */
+    bool marking;         /* the mark "all before this is erased" is not written yet */
 } lp0_log_t;
 #define LP0_REC 20
-int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f); /* finds the end after a reset */
+int lp0_log_open(lp0_log_t *l, const lp0_flash_t *f); /* finds the end after a reset. -1: it cannot be read now. Write nothing, open it again later */
 int lp0_log_add(lp0_log_t *l, lp0_log_record_t *r);
 int lp0_log_get(lp0_log_t *l, uint32_t index, lp0_log_record_t *r); /* 0 ok, -1 missing or damaged */
-int lp0_log_clear(lp0_log_t *l); /* empty at once; lp0_log_tick erases the old sectors, 45 ms each */
+int lp0_log_clear(lp0_log_t *l); /* empty at once; lp0_log_tick writes that down, then erases the old sectors, 45 ms each */
 void lp0_log_tick(lp0_log_t *l); /* every tick: erases at most one sector */
 
 /* ---- is the band on a wrist? ---- The light rests when it is not. A wrong guess must cost little, so any movement
@@ -108,6 +111,8 @@ bool lp0_safety_tick(lp0_safety_t *s, uint32_t now_ms, bool charging);
 bool lp0_safety_ecg_allowed(const lp0_safety_t *s);
 
 /* ---- protocol engine ---- */
+#define LP0_ALARMS 8              /* most in the list */
+#define LP0_CLOCK_SET 1700000000u /* a clock below this counts from the start of the band: nobody has told it the time */
 typedef struct lp0_dev {
     void *ctx;
     void (*send)(struct lp0_dev *d, const uint8_t *frame, size_t n);
@@ -119,6 +124,7 @@ typedef struct lp0_dev {
     int (*spo2)(struct lp0_dev *d, bool on); /* red and infrared light on or off. NULL = not there */
     bool spo2_on;                            /* asked for by the phone; lp0_spo2_tick (lp0_health.h) ends it */
     void (*set_time)(struct lp0_dev *d, uint32_t unix_s, int16_t tz_min);
+    int (*restart)(struct lp0_dev *d); /* start the band again in LP0_RESTART_MS. Not 0 = not now. NULL = cannot */
     bool (*room)(struct lp0_dev *d); /* may another data frame go out now? NULL = always */
     uint16_t frame_max; /* longest frame the link takes; 0 = no limit. Some phones allow 182 bytes, less than our longest */
     lp0_log_t *log;
@@ -131,11 +137,16 @@ typedef struct lp0_dev {
     uint32_t raw_pos, raw_left;
     int raw_len, raw_off;
     uint32_t unix_s;                 /* the clock, set by the app every tick */
+    int16_t tz_min;                  /* minutes east of UTC, from the phone with every SET_TIME */
     uint32_t alarm_at, alarm_t0, alarm_buzz; /* alarm_at = clock time, 0 = none */
     uint32_t buzz_ms; /* when the motor last started */
-    uint8_t alarm_effect;
+    uint8_t alarm_effect, alarm_ring; /* of the one that waits in alarm_at, and of the one that rings */
     bool alarm_on;
+    lp0_alarm_entry_t alarms[LP0_ALARMS];
+    uint8_t alarms_n;
+    uint32_t alarms_from, alarms_rang; /* clock time: looked at up to here, 0 = no clock yet; and the last one that rang */
 } lp0_dev_t;
+#define LP0_RESTART_MS 500 /* time for the answer to reach the phone: ten meetings */
 uint16_t lp0_crc16(const uint8_t *d, size_t n);
 size_t lp0_frame(uint8_t *out, uint8_t type, uint8_t seq, const uint8_t *pl, uint8_t n);
 void lp0_event(lp0_dev_t *d, uint8_t type, const uint8_t *pl, uint8_t n);
@@ -143,6 +154,16 @@ void lp0_receive(lp0_dev_t *d, const uint8_t *frame, size_t n);
 /* Call every tick. Starts the clock when the finger arrives and ends the recording when it lifts.
  * Returns true while ECG samples should be sent. */
 bool lp0_ecg_tick(lp0_dev_t *d);
+
+/* Samples were lost inside an ECG: raises the number of the next event by the blocks that are missing, as if they had been lost on the
+ * way, so every kit leaves a gap of the right length. Call it with each batch of new samples; returns how many of them to throw
+ * away from the front, so that the next block of 32 starts where it should. Start each recording with a zeroed place. */
+typedef struct {
+    bool run, gap; /* gap: set it when samples were lost, and forget the block that was not full yet */
+    uint32_t t0, n;
+    int skip;
+} lp0_ecg_place_t;
+int lp0_ecg_place(lp0_dev_t *d, lp0_ecg_place_t *p, uint32_t now_ms, int more);
 
 /* Wake-up alarm: buzzes every 2 s for a minute, or until the phone or a double tap stops it. Call every tick.
  * It lives in memory only: after a reset the phone must send it again, as it does with the clock. */
@@ -152,6 +173,14 @@ bool lp0_ecg_tick(lp0_dev_t *d);
 #define LP0_ALARM_LATE_S 600 /* clock jumped past it by more than this: drop it, do not ring at a wrong hour */
 #define LP0_ALARM_AHEAD_S (8 * 86400u)
 void lp0_alarm_tick(lp0_dev_t *d);
+/* The list of alarms (ALARMS), beside the single one above. An entry rings when the local clock shows its minute on one of its days, once each time:
+ * - Several due at once ring as one. One that falls due while another rings starts the minute again, with its own buzz.
+ * - SET_TIME forward past an entry: it still rings if it is at most LP0_ALARM_LATE_S late, else it waits for its next day.
+ * - SET_TIME back by up to LP0_ALARM_LATE_S: what has rung does not ring again. Further back, the clock was wrong and all counts anew.
+ * - A new time zone never makes up for a minute that it jumps over.
+ * - A new list does not stop an alarm that rings, because the phone sends the list at every connection. ALARM with time 0 stops it. */
+/* Clock time of the next ring from the list, 0 = none or no clock. */
+uint32_t lp0_alarms_next(const lp0_dev_t *d);
 /* The wearer tapped twice. Stops a ringing alarm; true = there was none, show the battery. The motor shakes the motion
    chip too, so a tap reported this soon after a buzz began is not believed: the buzz plus the 0.5 s the chip looks
    back. It does hold the next buzz off, so that a second try falls into silence. */

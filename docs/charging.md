@@ -28,21 +28,24 @@ Charging at 70 mA, pack not on USB. Same method for all three, good to about 2 C
 ## How the pack knows what it is doing
 There is no message back from the band. The pack measures its own current and the voltage on its coil.
 - **Power:** four drive levels, chosen by the current.
-- **Metal:** a check at the lowest drive in the first two seconds. Finds about 0.2 to 0.4 W of heating, not less. Metal that slips in later is caught only by the overload limit.
+- **Metal at the start:** a check at the lowest drive in the first two seconds. Finds about 0.2 to 0.4 W of heating, not less.
+- **Metal that slips in later:** every 10 minutes the band goes quiet for 4 s and the pack looks again. It finds 0.15 W and more, within 15 minutes. Until then up to 0.93 W can heat it (simulated). Band and pack need firmware 0.13 or later for this, both of them.
 - **Full:** current near its starting level for 5 minutes.
+- **It stops** when a reading is dead, when its own cell is too hot or too cold on USB, or after 4 hours without an end. [All the reasons](../firmware/charger/README.md#when-it-stops).
 - The limits are simulated. They must be measured on the first pack and band.
 
 ## Radio rules
 Estimated for the coil alone. The 13.56 MHz field is far below the limits. The harmonics had only 1 to 2 dB to spare without the filter; the filter lowers them by about 8 dB or more. A USB cable can add more than the coil does and is not in the estimate. **India's rules are not checked. A lab must measure it.**
 
 ## The first seconds
-The band keeps quiet for 3.5 s on the pack: no motor, no lights, no flash writing, and 10 mA of charging, so the pack does not take it for metal. Then:
+The band keeps quiet for 3.5 s on the pack: no motor, no lights, no flash writing, and 10 mA of charging, so the pack does not take it for metal. It does the same for 4 s every 10 minutes. In between:
 
 | Skin side | Charging |
 |---|---|
 | Below 41 °C | 50 mA, about 2.8 hours for the 120 mAh cell |
 | From 41 °C, until it is back at 39 °C | 24 mA |
 | From 43 °C, or no temperature reading | 10 mA. The pack takes that for a full band and stops after 5 minutes |
+| A reading that has not moved for 10 minutes: the sensor hangs | 24 mA |
 | Above 45 °C at the charger chip's own sensor | none, the chip stops by itself |
 
 50 mA is for the cell in [parts.md](parts.md), which takes 60 at most. For another cell set `CONFIG_LOOP0_CHARGE_MA`. If the band hangs, the charger chip falls back to 10 mA by itself, and it always stops after 6 hours.

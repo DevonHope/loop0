@@ -10,5 +10,8 @@ static const uint16_t LK_UP[LK_DRIVES] = {0, 723, 1436, 1600};      /* above: th
 static const uint16_t LK_DOWN[LK_DRIVES] = {0, 0, 580, 1193};    /* below: the next lower drive is enough */
 static const uint16_t LK_MAX[LK_DRIVES] = {1638, 2097, 2328, 2428}; /* above: more than a band can take */
 static const uint8_t LK_ALONE[LK_DRIVES] = {111, 130, 148, 158};    /* coil signal above this: no band on the coil */
-#define LK_FIRST_MAX 929u /* at the first drive, before the band charges in earnest: more is lost in metal */
+/* the most a band takes while it is quiet (30 mA, the widest gap): more is lost in metal */
+static const uint16_t LK_QUIET[LK_DRIVES] = {929, 1059, 1173, 1226};
+#define LK_SLACK 60u /* an empty band takes 2 mA at the start and up to 13 when it is quiet later: up to 54 more than LK_IDLE says */
+#define LK_GROW 200u /* the starting current may grow by this from one start to the next: twice what 2 or 10 mA in the band make */
 #endif

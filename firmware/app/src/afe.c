@@ -17,6 +17,9 @@ int afe_init(void) {
 bool afe_simulated(void) {
     return true;
 }
+float afe_speed(void) {
+    return 1;
+}
 int afe_ppg(float *g) {
     float t = (float)(n_ppg++ % 3000) / LP0_PPG_HZ, ph = fmodf(t, 1.0f); /* 60 beats a minute */
     *g = 200000.0f - 1500.0f * (hump(ph, .18f, .09f) + .35f * hump(ph, .48f, .12f)) +
@@ -99,7 +102,7 @@ static uint32_t pulse(void *ctx) { /* times the front end's clock against our cr
     ARG_UNUSED(ctx);
     unsigned int key = irq_lock();
     int64_t now, was = k_uptime_ticks();
-    do { /* start right on a tick of the 32 kHz clock */
+    do { /* start right on a tick of the system clock, 1024 a second */
         now = k_uptime_ticks();
     } while (now == was);
     gpio_pin_set_dt(&trig, 1);
@@ -111,6 +114,13 @@ static uint32_t pulse(void *ctx) { /* times the front end's clock against our cr
 static adpd4100_t chip = {.bus = {xfer, nap, pulse, NULL}};
 static bool ready, learned;
 static uint32_t charge_t0;
+static int mode(adpd4100_mode_t m) { /* one transfer can fail. What still does not work, adpd4100_poll goes on trying */
+    int e = -EIO;
+    for (int i = 0; i < 3 && e; i++) {
+        e = adpd4100_run(&chip, m);
+    }
+    return e;
+}
 int afe_init(void) {
     if (!device_is_ready(bus) || !gpio_is_ready_dt(&trig)) {
         return -ENODEV;
@@ -129,6 +139,9 @@ int afe_init(void) {
 bool afe_simulated(void) {
     return false;
 }
+float afe_speed(void) {
+    return 1 / ADPD4100_SLOWER;
+}
 int afe_ppg(float *g) {
     if (!ready) {
         return -EIO;
@@ -146,19 +159,26 @@ int afe_ppg(float *g) {
     } else if (adpd4100_agc(&chip)) {
         return -EIO;
     }
-    return 0;
+    return chip.ppg_peak > 0.97f ? -ERANGE : 0; /* too bright to measure: the level control is on its way */
 }
 int afe_light(bool on) {
-    return ready ? adpd4100_run(&chip, on ? ADPD4100_PPG : ADPD4100_STOP) : -EIO;
+    return ready ? mode(on ? ADPD4100_PPG : ADPD4100_STOP) : -EIO;
+}
+static int extra(bool on, adpd4100_mode_t m) { /* on, or back to the green light alone. A start that fails must not come later by itself */
+    int e = ready ? mode(on ? m : ADPD4100_PPG) : -EIO;
+    if (e && on && ready) {
+        mode(ADPD4100_PPG);
+    }
+    return e;
 }
 int afe_spo2(bool on) {
-    return ready ? adpd4100_run(&chip, on ? ADPD4100_PPG_SPO2 : ADPD4100_PPG) : -EIO;
+    return extra(on, ADPD4100_PPG_SPO2);
 }
 int afe_red_ir(float v[2]) {
     return ready && adpd4100_red_ir(&chip, v) == 0 ? 0 : -EAGAIN;
 }
 int afe_ecg(bool on) {
-    return ready ? adpd4100_run(&chip, on ? ADPD4100_PPG_ECG : ADPD4100_PPG) : -EIO;
+    return extra(on, ADPD4100_PPG_ECG);
 }
 int afe_contact(void) {
     return ready ? adpd4100_contact(&chip) : -EIO;

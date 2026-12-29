@@ -79,10 +79,31 @@ void main() {
     await b.setAlarm(DateTime.now().add(const Duration(hours: 1)));
     await b.setAlarm(null);
     await expectLater(b.setAlarm(DateTime.now().add(const Duration(days: 9))), refused('BAD_ARGUMENT'));
+    final list = [
+      const AlarmEntry(minute: 420, days: 31, effect: 14),
+      const AlarmEntry(minute: 570, days: 96, effect: 1),
+      const AlarmEntry(minute: 0, days: 0, effect: 123),
+    ];
+    // Friday 15 January 2027, 08:00 UTC: 03:00 in New York
+    await b.setTime(DateTime.fromMillisecondsSinceEpoch(1800000000000), const Duration(hours: -5));
+    final a = await b.setAlarms(list);
+    expect((a.next, a.rings), (1800000000 + 4 * 3600, false));
+    expect([for (final x in (await b.alarms()).alarms) (x.minute, x.days, x.effect)], [(420, 31, 14), (570, 96, 1), (0, 0, 123)]);
+    await expectLater(b.setAlarms([const AlarmEntry(minute: 1440, days: 1, effect: 1)]), refused('BAD_ARGUMENT'));
+    expect((await b.alarms()).alarms.length, 3);
+    expect(((await b.setAlarms([])).alarms.length, (await b.alarms()).next), (0, 0));
     await expectLater(b.haptic(0), refused('BAD_ARGUMENT'));
     await expectLater((await band(['20', '1', '0'])).startEcg(5), refused('REFUSED_CHARGING'));
     await expectLater((await band(['20', '0', '1'])).startEcg(5), refused('FRAME_ON_SKIN'));
     expect(b.damaged, 0);
+  });
+
+  test('a restart is answered first, then the link ends', () async {
+    final b = await band(), gone = b.events.firstWhere((e) => e is Disconnected);
+    await b.restart();
+    expect(b.isOpen, isTrue);
+    await gone.timeout(const Duration(seconds: 8));
+    await expectLater(b.info(), refused('DISCONNECTED'));
   });
 
   test('live pulse', () async {

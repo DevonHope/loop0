@@ -36,7 +36,7 @@ static void go(struct ch_sm *s, enum ch_state st, uint32_t now)
 {
 	s->st = st;
 	s->since = now;
-	s->rf = s->low = s->busy = false;
+	s->rf = s->low = s->link = false;
 	s->drive = 0;
 }
 static void clear(struct ch_sm *s, uint32_t now)
@@ -54,14 +54,17 @@ static bool held(uint32_t *t, bool is, uint32_t now, uint32_t ms)
 
 void ch_init(struct ch_sm *s, uint32_t now)
 {
-	*s = (struct ch_sm){0};
+	*s = (struct ch_sm){.t_hot = now, .t_cool = now};
 	go(s, CH_IDLE, now);
 }
 
 static void start(struct ch_sm *s, const struct ch_in *in)
 {
 	s->why = CH_OK;
-	go(s, in->cell_mv >= CH_RESTART_MV ? CH_SEND : CH_EMPTY, in->now_ms);
+	if (s->hot) {
+		s->why = CH_TEMP;
+	}
+	go(s, s->hot ? CH_PAUSE : in->cell_mv >= CH_RESTART_MV ? CH_SEND : CH_EMPTY, in->now_ms);
 }
 
 static void fail(struct ch_sm *s, enum ch_why why, uint32_t now)
@@ -69,6 +72,13 @@ static void fail(struct ch_sm *s, enum ch_why why, uint32_t now)
 	s->why = why;
 	s->tries++;
 	go(s, s->tries >= CH_FAULT_TRIES ? CH_GIVE_UP : CH_FAULT, now);
+}
+
+void ch_hung(struct ch_sm *s, uint32_t now)
+{
+	ch_init(s, now);
+	s->band = (struct ch_deb){true, true, now}; /* if the pack is not on a band, the switch says so 60 ms later */
+	fail(s, CH_HUNG, now);
 }
 
 static void send_step(struct ch_sm *s, const struct ch_in *in)
@@ -84,13 +94,25 @@ static void send_step(struct ch_sm *s, const struct ch_in *in)
 		go(s, CH_EMPTY, now);
 		return;
 	}
-	if (past(now, s->since, CH_SEND_MAX_MS)) {
-		go(s, CH_FULL, now);
+	if (s->hot) {
+		s->why = CH_TEMP;
+		go(s, CH_PAUSE, now);
 		return;
 	}
+	if (past(now, s->since, CH_SEND_MAX_MS)) {
+		s->why = CH_TOO_LONG;
+		go(s, CH_GIVE_UP, now);
+		return;
+	}
+	if (in->tx_zero_bad) {
+		fail(s, CH_NO_SENSE, now);
+		return;
+	}
+	bool gone = held(&s->t_gone, !in->tx_ready, now, CH_BAD_MS);
+
 	if (!in->tx_ready) {
-		/* not there yet, or gone silent while sending */
-		if (s->rf || past(now, s->since, CH_READY_MS)) {
+		/* not there yet, or gone silent while sending. One lost answer is nothing: this step just has no reading */
+		if (s->rf ? gone : past(now, s->since, CH_READY_MS)) {
 			fail(s, CH_NO_CHIP, now);
 		}
 		return;
@@ -98,6 +120,7 @@ static void send_step(struct ch_sm *s, const struct ch_in *in)
 	if (!s->rf) {
 		s->rf = true;
 		s->rf_since = s->t_idle = now;
+		s->sum = s->n = 0;
 		clear(s, now);
 		return;
 	}
@@ -108,7 +131,11 @@ static void send_step(struct ch_sm *s, const struct ch_in *in)
 		return;
 	}
 	if (!past(now, s->set_since, CH_SETTLE_MS)) {
-		s->t_alone = s->t_metal = s->t_up = s->t_down = now;
+		s->t_alone = s->t_metal = s->t_up = s->t_down = s->t_dead = s->t_low = now;
+		return;
+	}
+	if (held(&s->t_dead, in->tx_ma10 < CH_DEAD_MA10 || in->tx_amp < CH_DEAD_AMP, now, CH_METAL_MS)) {
+		fail(s, CH_NO_SENSE, now);
 		return;
 	}
 	if (held(&s->t_alone, in->tx_amp > LK_ALONE[d], now, CH_BAD_MS)) {
@@ -116,15 +143,48 @@ static void send_step(struct ch_sm *s, const struct ch_in *in)
 		return;
 	}
 	if (!past(now, s->rf_since, CH_RUN_MS)) {
-		if (held(&s->t_metal, past(now, s->rf_since, CH_CHECK_MS) && in->tx_ma10 > LK_FIRST_MAX, now, CH_METAL_MS)) {
+		bool look = past(now, s->rf_since, CH_CHECK_MS);
+
+		if (held(&s->t_metal, look && in->tx_ma10 > LK_QUIET[0], now, CH_METAL_MS)) {
 			fail(s, CH_METAL, now);
 		}
-		s->t_up = s->t_down = s->t_idle = now;
-		s->first = in->tx_ma10;
+		if (look) {
+			s->sum += in->tx_ma10;
+			s->n++;
+		}
+		s->t_up = s->t_down = s->t_idle = s->t_low = s->t_clean = now;
 		return;
 	}
-	s->busy = in->tx_ma10 >= (uint32_t)s->first * LK_IDLE[d] / 100u;
-	if (held(&s->t_idle, !s->busy, now, CH_FULL_MS)) {
+	if (s->n) { /* the look is over */
+		s->first = (uint16_t)(s->sum / s->n);
+		s->n = 0;
+		/* without this, metal found late would pass the next look and count as part of the band */
+		if (s->least && s->first > s->least + LK_GROW) {
+			fail(s, CH_METAL, now);
+			return;
+		}
+		if (!s->least || s->first < s->least) {
+			s->least = s->first;
+		}
+	}
+	uint32_t idle = (uint32_t)s->first * LK_IDLE[d] / 100u;
+	bool busy = in->tx_ma10 >= idle;
+	bool much = in->tx_ma10 > LK_QUIET[d]; /* more than any quiet band takes */
+
+	if (held(&s->t_low, in->tx_ma10 <= idle + LK_SLACK && !much, now, CH_CLEAN_MS)) {
+		s->t_clean = now;
+		if (past(now, s->rf_since, CH_GOOD_MS)) {
+			s->tries = 0;
+		}
+	}
+	if (held(&s->t_metal, !busy && much, now, CH_CLEAN_MS) || past(now, s->t_clean, CH_CLEAN_MAX_MS)) {
+		fail(s, CH_LATE_METAL, now);
+		return;
+	}
+	bool full = held(&s->t_idle, !busy, now, CH_FULL_MS);
+
+	s->link = busy || (s->link && !past(now, s->t_idle, CH_DOWN_MS)); /* the light stays on through the band's pause */
+	if (full) {
 		go(s, CH_FULL, now);
 		s->tries = 0;
 		return;
@@ -175,26 +235,42 @@ void ch_step(struct ch_sm *s, const struct ch_in *in, struct ch_out *out)
 	bool slid = debounce(&s->band, in->band, now, CH_SLIDE_MS, CH_DEBOUNCE_MS) && s->band.level;
 	bool pressed = debounce(&s->button, in->button, now, CH_DEBOUNCE_MS, CH_DEBOUNCE_MS) && s->button.level;
 
+	/* USB is in and its charger neither charges nor is done: the cell is too hot or too cold. Without USB nobody can tell */
+	bool rests = in->usb && !in->usb_chg && !in->usb_full;
+
+	if (held(&s->t_hot, rests, now, CH_HOT_MS)) {
+		s->hot = true;
+	}
+	if (held(&s->t_cool, !rests, now, CH_COOL_MS)) {
+		s->hot = false;
+	}
 	if (slid || pressed) {
 		s->show = true;
 		s->show_until = now + CH_SHOW_MS;
 	}
-	if (!s->band.level || !in->band) {
-		/* off the band: power stops in this very step, before the switch has settled */
+	if (!s->band.level) {
 		if (s->st != CH_IDLE) {
 			go(s, CH_IDLE, now);
 		}
 		s->tries = 0;
-		if (!in->band) {
-			slid = false;
-		}
+		s->least = 0;
+		s->lost = false;
+	} else if (!in->band && s->st == CH_SEND) {
+		/* off the band: power stops in this very step, before the switch has settled. If it was only a bad contact, that is a fault */
+		go(s, CH_IDLE, now);
+		s->lost = true;
 	}
 	if (slid) {
 		start(s, in);
 	} else if (s->band.level && in->band) {
 		switch (s->st) {
 		case CH_IDLE:
-			start(s, in);
+			if (s->lost) {
+				s->lost = false;
+				fail(s, CH_BOUNCE, now);
+			} else {
+				start(s, in);
+			}
 			break;
 		case CH_SEND:
 			send_step(s, in);
@@ -212,6 +288,7 @@ void ch_step(struct ch_sm *s, const struct ch_in *in, struct ch_out *out)
 		case CH_GIVE_UP:
 			if (pressed) {
 				s->tries = 0;
+				s->least = 0;
 				start(s, in);
 			}
 			break;
@@ -220,12 +297,17 @@ void ch_step(struct ch_sm *s, const struct ch_in *in, struct ch_out *out)
 				start(s, in);
 			}
 			break;
+		case CH_PAUSE:
+			if (!s->hot) {
+				start(s, in);
+			}
+			break;
 		}
 	}
 	out->boost = s->st == CH_SEND;
 	out->rf = out->boost && s->rf;
 	out->drive = s->drive;
-	out->link = out->rf && s->busy;
+	out->link = out->rf && s->link;
 	out->err = (s->st == CH_FULL && !past(now, s->since, CH_SHOW_END_MS)) ||
 		   ((s->st == CH_FAULT || s->st == CH_GIVE_UP) && !past(now, s->since, CH_SHOW_END_MS) && (now / 250u) & 1u);
 	out->lights = lights(s, in);

@@ -30,7 +30,7 @@ board, so there is no loose cable.
 | DRV2605L (U12), LP5562 (U13) | Motor, four lights | I2C |
 
 **Why the slow start:** Ambiq warns that a 1.8 V supply rising in the wrong time window can erase the radio's own firmware (errata ERR125). U16 spreads the
-rise to about 1.4 ms by calculation. Measure it before switching a board on and off many times.
+rise to about 1.7 ms in simulation. Measure it before switching a board on and off many times.
 
 ## Sensor board
 

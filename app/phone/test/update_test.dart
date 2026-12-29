@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop0/loop0.dart';
+import 'package:loop0_app/model/alarms.dart';
 import 'package:loop0_app/model/app_model.dart';
+import 'package:loop0_app/model/demo_radio.dart';
 import 'package:loop0_app/model/history.dart';
 import 'package:loop0_app/model/store.dart';
 import 'package:loop0_app/model/update_model.dart';
@@ -176,18 +178,15 @@ void main() {
   });
 
   test('what it offers without a file, with a wrong one, and with a band that needs none', () async {
-    final (r, _) = band();
-    var asked = 0;
-    r.update = () {
-      asked++;
-      return null;
-    };
-    expect((await model(r, none: true)).update.offer, UpdateOffer.noFile);
-    expect(asked, 0, reason: 'nobody asks the band for nothing');
+    final (quiet, b) = band();
+    expect((await model(quiet, none: true)).update.offer, UpdateOffer.noFile);
+    expect(b.writes, 0, reason: 'nobody asks the band for nothing');
     expect((await model(band().$1, file: Uint8List.fromList(List.filled(5000, 7)))).update.offer, UpdateOffer.badFile);
     expect((await model(band().$1, file: Uint8List.fromList(image)..[900] ^= 1)).update.offer, UpdateOffer.badFile);
     expect((await model(band(runs: image).$1)).update.offer, UpdateOffer.current);
     expect((await model(band(runs: makeImage(minor: 14)).$1)).update.offer, UpdateOffer.current, reason: 'never back to an older one');
+    final (r, _) = band();
+    r.update = () => null;
     expect((await model(r)).update.offer, UpdateOffer.noService);
   });
 
@@ -243,6 +242,252 @@ void main() {
     await m.deleteEverything();
     await done;
     expect((m.update.step, b.restarts, m.hasBand), (UpdateStep.idle, 0, false));
+  });
+
+  /// what follows an update or a restart by itself
+  Future<void> settled(AppModel m) => until(() => m.link == LinkState.connected && m.syncing == null && !m.update.looking);
+
+  test('a restart without an update: back by itself, and the alarm is set again', () async {
+    final (r, b) = band(runs: image);
+    r.off = -500; // running for a while, and its clock has been set
+    final m = await model(r), u = m.update;
+    await m.setAlarms(const [Alarm(7 * 60)]);
+    expect(m.alarmOnBand, isTrue);
+    r.asked.clear();
+    final done = u.restart();
+    expect(u.restartStep, RestartStep.going);
+    await u.restart(); // a second tap does nothing
+    await done;
+    expect((u.restartStep, b.restarts, u.step), (RestartStep.done, 1, UpdateStep.idle));
+    await until(() => m.alarmOnBand && m.syncing == null && !u.looking);
+    expect(r.asked, containsAll([Cmd.setTime, Cmd.alarms]));
+    expect(r.asked, isNot(contains(Cmd.restart)), reason: 'the update service did it, so older firmware can too');
+    expect((u.offer, m.store.minutes.length), (UpdateOffer.current, 3));
+    r.lose();
+    expect(u.restartStep, RestartStep.idle, reason: '"Done" is about the last connection');
+    await settled(m);
+  });
+
+  test('a restart also works when the app brings no software', () async {
+    final (r, b) = band();
+    final m = await model(r, none: true);
+    await m.update.restart();
+    expect((m.update.restartStep, b.restarts, m.update.offer), (RestartStep.done, 1, UpdateOffer.noFile));
+    await settled(m);
+  });
+
+  test('a lost link is not taken for a restart', () async {
+    final (r, b) = band();
+    b.onRestart = r.lose; // the band runs on
+    final m = await model(r);
+    await m.update.restart();
+    expect((m.update.restartStep, m.update.restartText), (RestartStep.problem, "The band didn't restart. Try again."));
+    await settled(m);
+  });
+
+  test('the band does nothing, or does not come back', () async {
+    final (r, b) = band();
+    b.onRestart = () {};
+    final m = await model(r), u = m.update;
+    await u.restart();
+    expect((u.restartStep, u.restartText), (RestartStep.problem, "The band didn't restart. Try again."));
+    b.onRestart = () {
+      r
+        ..linkError = Exception('133')
+        ..restart()
+        ..lose();
+    };
+    await settled(m);
+    await m.setAlarms(const [Alarm(7 * 60)]);
+    expect(m.alarmOnBand, isTrue);
+    await u.restart();
+    expect(u.restartText, contains("isn't back yet"));
+    expect(m.alarmOnBand, isFalse, reason: 'the band has forgotten it, and the app must not say otherwise');
+  });
+
+  test('no restart: trial, refused, low battery, a reading, an update, no service', () async {
+    final (r, b) = band();
+    final m = await model(r), u = m.update;
+    b.trial = true;
+    await u.restart();
+    expect(u.restartText, contains('trying out new software'));
+    b
+      ..trial = false
+      ..busy = true;
+    await u.restart();
+    expect(u.restartText, contains("can't restart now"));
+    b.busy = false;
+    r.battery = 29;
+    await m.refresh();
+    await u.restart();
+    r.battery = 60;
+    await m.refresh();
+    unawaited(m.startOxygen());
+    await u.restart();
+    await m.stopOxygen();
+    final done = u.start();
+    await u.restart();
+    expect(b.restarts, 0);
+    await done;
+    expect((u.step, b.restarts), (UpdateStep.done, 1), reason: 'only the one of the update');
+    await settled(m);
+  });
+
+  test('"Delete everything" ends the wait for a restart', () async {
+    final (r, b) = band();
+    b.onRestart = () {
+      r
+        ..linkError = Exception('133')
+        ..lose();
+    };
+    final m = await model(r), done = m.update.restart();
+    await until(() => m.link != LinkState.connected);
+    await m.deleteEverything();
+    await done;
+    expect(m.update.restartStep, RestartStep.idle);
+  });
+
+  /// a band with the plain firmware, running for a while
+  Future<(FakeBand, AppModel)> plain() async {
+    final (r, _) = band();
+    r
+      ..update = (() => null)
+      ..off = -500;
+    final m = await model(r);
+    await settled(m);
+    return (r, m);
+  }
+
+  test('a band without the update service: the command, also with a low battery', () async {
+    final (r, m) = await plain();
+    final u = m.update;
+    await m.setAlarms(const [Alarm(7 * 60)]);
+    r.battery = 12;
+    await m.refresh();
+    expect(u.blocked, contains('under 30%'));
+    expect((u.offer, u.restartBlocked), (UpdateOffer.noService, null));
+    r.asked.clear();
+    await u.restart();
+    expect((u.restartStep, u.restartText), (RestartStep.done, ''));
+    await settled(m);
+    await until(() => m.alarmOnBand);
+    expect(r.asked.where((c) => c == Cmd.restart).length, 1);
+    expect(r.asked, containsAll([Cmd.setTime, Cmd.alarms]));
+    expect(m.store.minutes.length, 3);
+  });
+
+  test('the command: refused, not known, not obeyed, and an answer that gets lost', () async {
+    final (r, m) = await plain();
+    final u = m.update;
+    await m.setAlarms(const [Alarm(7 * 60)]);
+    r.refuses[Cmd.restart] = Status.busy;
+    await u.restart();
+    expect(u.restartText, contains("can't restart now"));
+    r.refuses[Cmd.restart] = Status.unknown;
+    await u.restart();
+    expect(u.restartText, contains('too old to be restarted'));
+    expect(u.restartStep, RestartStep.problem);
+    expect(m.alarmOnBand, isTrue, reason: 'it runs on and still has its alarm');
+    r.refuses.clear();
+    final restarts = r.onRestart;
+    r.onRestart = r.lose; // the link breaks, the band runs on
+    await u.restart();
+    expect((u.restartStep, u.restartText), (RestartStep.problem, "The band didn't restart. Try again."));
+    await settled(m);
+    r
+      ..silent.add(Cmd.restart)
+      ..onCommand = (c) {
+        if (c == Cmd.restart) Timer(const Duration(milliseconds: 5), restarts);
+      };
+    r.now += 500;
+    await m.refresh();
+    await u.restart();
+    expect((u.restartStep, u.restartText), (RestartStep.done, ''), reason: 'its answer got lost, but it has just started');
+    await settled(m);
+  });
+
+  test('the made-up band restarts too', () async {
+    final s = Store(home);
+    await s.load();
+    final m = AppModel(radio: DemoRadio(days: 1), store: s, retry: const Duration(milliseconds: 10), firmware: () async => null);
+    addTearDown(m.dispose);
+    await m.pair('demo', m.radio.band('demo'));
+    await settled(m);
+    await m.update.restart();
+    expect((m.update.restartStep, m.update.restartText), (RestartStep.done, ''));
+    await settled(m);
+  });
+
+  testWidgets('the row "Restart the band"', (t) async {
+    final (r, b) = band(runs: image);
+    late AppModel m;
+    await t.runAsync(() async => m = await model(r));
+    Future<void> tap(String s) async {
+      await t.ensureVisible(find.text(s));
+      await t.tap(find.text(s));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await showScreen(t, m, const BandScreen(), '7j-band-restart-row');
+    await tap('Restart the band');
+    expect(find.textContaining('charge the band for a minute off your wrist'), findsOneWidget);
+    await t.runAsync(() => save(t, '7k-restart-question'));
+    await tap('Not now');
+    expect((m.update.restartStep, b.restarts), (RestartStep.idle, 0));
+
+    r.gate = Completer(); // it stays away until this opens
+    await tap('Restart the band');
+    await tap('Restart');
+    expect(find.text('Restarting'), findsOneWidget);
+    r.gate!.complete();
+    for (var i = 0; i < 500 && m.update.restartStep == RestartStep.going; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+      await t.pump(const Duration(milliseconds: 5));
+    }
+    await t.pump();
+    expect((find.text('Done').evaluate().length, b.restarts), (1, 1));
+
+    b.busy = true;
+    await t.runAsync(() async {
+      await until(() => m.syncing == null && !m.update.looking);
+      await m.update.restart();
+    });
+    await showScreen(t, m, const BandScreen(), '7l-restart-refused');
+    expect(find.textContaining("The band can't restart now."), findsOneWidget);
+
+    await t.runAsync(() async {
+      r.battery = 20;
+      await m.refresh();
+    });
+    await t.pump();
+    await tap('Restart the band');
+    expect(find.text('The battery is under 30%. Put the band on its charger first.'), findsOneWidget);
+    await tap('OK');
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the same row for a band without the service', (t) async {
+    final (r, _) = band();
+    r
+      ..update = (() => null)
+      ..battery = 12
+      ..refuses[Cmd.restart] = Status.unknown;
+    late AppModel m;
+    await t.runAsync(() async => m = await model(r));
+    await showScreen(t, m, const BandScreen(), '7m-band-without-the-service');
+    await t.ensureVisible(find.text('Restart the band'));
+    await t.tap(find.text('Restart the band'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('Restart the band?'), findsOneWidget, reason: 'a low battery is no reason here');
+    await t.tap(find.text('Not now'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.runAsync(() => m.update.restart());
+    await showScreen(t, m, const BandScreen(), '7n-restart-software-too-old');
+    expect(find.textContaining('too old to be restarted from here'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('the screens', (t) async {

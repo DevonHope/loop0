@@ -5,7 +5,7 @@
 #define LP0_PROTOCOL 7
 #define LP0_MAX_PAYLOAD 236
 #define LP0_REPLY 128
-enum {LP0_CMD_GET_INFO=1, LP0_CMD_SET_TIME=2, LP0_CMD_STREAM=3, LP0_CMD_ECG_START=4, LP0_CMD_ECG_STOP=5, LP0_CMD_HAPTIC=6, LP0_CMD_LIGHT=7, LP0_CMD_LOG_INFO=8, LP0_CMD_LOG_READ=9, LP0_CMD_LOG_ERASE=10, LP0_CMD_SHOW_BATTERY=11, LP0_CMD_RAW_INFO=12, LP0_CMD_RAW_READ=13, LP0_CMD_RAW_ERASE=14, LP0_CMD_ALARM=15, LP0_CMD_SPO2_START=16, LP0_CMD_SPO2_STOP=17};
+enum {LP0_CMD_GET_INFO=1, LP0_CMD_SET_TIME=2, LP0_CMD_STREAM=3, LP0_CMD_ECG_START=4, LP0_CMD_ECG_STOP=5, LP0_CMD_HAPTIC=6, LP0_CMD_LIGHT=7, LP0_CMD_LOG_INFO=8, LP0_CMD_LOG_READ=9, LP0_CMD_LOG_ERASE=10, LP0_CMD_SHOW_BATTERY=11, LP0_CMD_RAW_INFO=12, LP0_CMD_RAW_READ=13, LP0_CMD_RAW_ERASE=14, LP0_CMD_ALARM=15, LP0_CMD_SPO2_START=16, LP0_CMD_SPO2_STOP=17, LP0_CMD_ALARMS=18, LP0_CMD_RESTART=19};
 enum {LP0_EVT_VITALS=32, LP0_EVT_PPG=33, LP0_EVT_MOTION=34, LP0_EVT_ECG=35, LP0_EVT_LOG_RECORD=36, LP0_EVT_LOG_END=37, LP0_EVT_ECG_STATE=38, LP0_EVT_RAW_PART=39, LP0_EVT_RAW_END=40, LP0_EVT_ALARM_STATE=41, LP0_EVT_HRV=42, LP0_EVT_SPO2=43};
 enum {LP0_ST_OK=0, LP0_ST_BAD_FRAME=1, LP0_ST_UNKNOWN=2, LP0_ST_BAD_ARGUMENT=3, LP0_ST_REFUSED_CHARGING=4, LP0_ST_NO_SENSOR=5, LP0_ST_BUSY=6, LP0_ST_FRAME_ON_SKIN=7};
 enum {LP0_ECG_RECORDING=1, LP0_ECG_FINISHED=2, LP0_ECG_FINGER_LIFTED=3, LP0_ECG_NO_FINGER=4, LP0_ECG_CHARGER=5};
@@ -126,6 +126,24 @@ static inline void lp0_spo2_event_pack(const lp0_spo2_event_t *v, uint8_t *o) {
     o[9] = (uint8_t)((uint32_t)v->perfusion_x1000 >> 8);
     o[10] = (uint8_t)((uint32_t)v->state >> 0);
     o[11] = (uint8_t)((uint32_t)v->progress_pct >> 0);
+}
+typedef struct {uint16_t minute; uint8_t days; uint8_t effect;} lp0_alarm_entry_t;
+#define LP0_ALARM_ENTRY_SIZE 4
+static inline void lp0_alarm_entry_pack(const lp0_alarm_entry_t *v, uint8_t *o) {
+    o[0] = (uint8_t)((uint32_t)v->minute >> 0);
+    o[1] = (uint8_t)((uint32_t)v->minute >> 8);
+    o[2] = (uint8_t)((uint32_t)v->days >> 0);
+    o[3] = (uint8_t)((uint32_t)v->effect >> 0);
+}
+typedef struct {uint32_t next; uint8_t rings; uint8_t count;} lp0_alarms_info_t;
+#define LP0_ALARMS_INFO_SIZE 6
+static inline void lp0_alarms_info_pack(const lp0_alarms_info_t *v, uint8_t *o) {
+    o[0] = (uint8_t)((uint32_t)v->next >> 0);
+    o[1] = (uint8_t)((uint32_t)v->next >> 8);
+    o[2] = (uint8_t)((uint32_t)v->next >> 16);
+    o[3] = (uint8_t)((uint32_t)v->next >> 24);
+    o[4] = (uint8_t)((uint32_t)v->rings >> 0);
+    o[5] = (uint8_t)((uint32_t)v->count >> 0);
 }
 typedef struct {uint32_t first; uint32_t next; uint32_t lost; uint16_t bad_blocks; uint8_t state;} lp0_raw_info_t;
 #define LP0_RAW_INFO_SIZE 15

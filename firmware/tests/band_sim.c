@@ -51,6 +51,11 @@ static int spo2(lp0_dev_t *d, bool on) {
     red_on = on;
     return 0;
 }
+static uint32_t gone_at; /* the RESTART command: the link ends, as with a real band. This one does not come back */
+static int leave(lp0_dev_t *d) {
+    gone_at = d->now_ms + LP0_RESTART_MS;
+    return 0;
+}
 static uint32_t base = 1766361600;
 static uint32_t now_s;
 static void tset(lp0_dev_t *d, uint32_t u, int16_t z) {
@@ -151,7 +156,7 @@ int main(int c, char **v) {
     }
     lp0_safety_t s = {.charging = charging};
     lp0_dev_t d = {
-        .send = put, .haptic = ok1, .light = ok2, .battery = ok3, .contact = touch, .ecg = ecg, .spo2 = spo2, .set_time = tset, .log = &l, .safety = &s};
+        .send = put, .haptic = ok1, .light = ok2, .battery = ok3, .contact = touch, .ecg = ecg, .spo2 = spo2, .set_time = tset, .restart = leave, .log = &l, .safety = &s};
     static lp0_raw_t raw;
     nd_new();
     nd_factory(0);
@@ -191,6 +196,8 @@ int main(int c, char **v) {
         }
         k++;
         d.now_ms = k * 40;
+        if (gone_at && d.now_ms >= gone_at)
+            return 0;
         now_s = k / 25;
         d.info.uptime_s = now_s;
         d.unix_s = base + now_s;

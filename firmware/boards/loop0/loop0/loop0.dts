@@ -109,6 +109,7 @@
 		nor: w25q64jw@0 {
 			compatible = "jedec,spi-nor";
 			reg = <0>;
+			zephyr,deferred-init; /* started by app/src/start.c, once it answers */
 			spi-max-frequency = <DT_FREQ_M(8)>;
 			size = <DT_SIZE_M(64)>;
 			jedec-id = [ef 60 17]; /* W25Q64JW-IQ, datasheet p.21; 80 is the -IM part */

@@ -21,7 +21,7 @@
 | Blood pressure estimate | MG only | **No, on purpose** | It would be a medical claim |
 | **Charging** | | | |
 | Slide-on charger, worn while charging | Yes | Designed: own board, case and firmware | Tune the coil, test the hold |
-| Charges without contact, no open metal pads | Yes, 13.56 MHz | Designed, 13.56 MHz as well | Simulated: 39 % of the energy from the pack's cell reaches the band ([charging.md](charging.md)). Radio rules not checked in a lab |
+| Charges without contact, no open metal pads | Yes, 13.56 MHz | Designed, 13.56 MHz as well | Simulated: at 50 mA, 36 % of the energy from the pack's cell reaches the band ([charging.md](charging.md)). Radio rules not checked in a lab |
 | USB-C on the pack | Yes | Designed | |
 | Level lights on the pack, light while charging, light when full | Yes | Four green, one green, one red | Show on one side only |
 | Pack level in the app | Yes | **No** | Our pack has no Bluetooth |
@@ -33,27 +33,28 @@
 | 14 days | Yes | **About 12 days by calculation, 8 at worst. Not measured** | 120 mAh cell. Deep sleep never ran on a chip |
 | **Alerts** | | | |
 | Vibration | Yes | Designed, round motor as in WHOOP | |
-| Wake-up alarm at a time | Yes | `ALARM`, up to 8 days ahead, rings for a minute | The band forgets it after a reset. The app sends it again |
+| Wake-up alarm at a time | Yes | Up to 8, each with its days of the week. The band keeps them without the phone and rings for a minute | The band forgets them after a reset. The app sends them again |
 | Alarm by sleep goal or by recovery | Yes | **No** | The app would have to do it |
 | Double tap to stop the alarm or show the battery | Yes | In the firmware, simulated | Tune how hard to tap on a real band |
 | Buzz when the effort target is reached | Yes | **No** | The app can send `HAPTIC` |
 | Status lights on the band | Yes | Four lights: battery, charging, pairing, ECG, low | |
 | **Radio and memory** | | | |
-| Heart rate to gym machines and watches | Yes | In the firmware: standard Bluetooth heart rate | |
+| Heart rate to gym machines and watches | Yes | In the firmware: standard Bluetooth heart rate, but only to the one paired device | Not beside the phone |
 | Days of data without a phone | About 14 | About 23 days of raw signals, by calculation | Counted, not run |
 | Raw signals for the user | **No** | Yes, in all three SDKs | |
 | Update over Bluetooth | Yes | **Written, tested on a computer, not yet over a radio** | |
-| Restart from the phone | Yes | **No** | Small job |
+| Restart from the phone | Yes | **Written, tested on a computer, not yet over a radio** | Try it over a real radio. Firmware 0.13 or later |
 | NFC | A second antenna, use not public | **No** | |
 | GPS, microphone, screen | No | No | |
 | **Body** | | | |
 | Pod size | 34.7 x 24 x 10.6 mm | 37.6 x 24.8 x 10.4 mm. With the frame 43.3 x 25 mm, and 11.6 mm to the top of the knit | 2.9 mm longer. We do not know if WHOOP's 10.6 mm counts its knit |
-| Weight | About 26.5 g with band | About 21 g with the knit, by calculation | Weigh one |
+| Weight | About 26.5 g with band | About 16 g with the knit, by calculation | Weigh one |
 | Waterproof | 10 m for 2 hours | **Not proven** | Seal test |
 | Band change | Slides off, hook, fold-over clasp | Our own lock, knit loop without a clasp | |
 | Wear on arm or in clothing | Yes | **No** accessory | A sewn pocket would do |
 | **App** | | | |
 | Recovery, strain, sleep | Yes | Ready, Effort, Sleep: open formulas | Not tested against health outcomes |
+| Naps lower the sleep needed | [Yes](https://developer.whoop.com/docs/developing/user-data/sleep) | Yes, from an hour on ([rules](signals.md#nights-naps-and-days)) | Try the rules on people |
 | Sleep stages | Yes | Yes, a rough estimate | 63 of 100 minutes match a sleep lab, on another watch's recordings ([sleep-and-rhythm.md](sleep-and-rhythm.md)) |
 | Health age, coach, journal | Yes | **No** | |
 | Membership | Needed | None | |
@@ -72,7 +73,7 @@ good to about 0.3 mm. Ours comes from EasyEDA. Same place does not mean same cir
 | NAND memory, back | 4.80, 21.70 | U7 | 4.80, 21.70 | 0.00 |  |
 | large part, right edge | 15.50, 18.40 | U5 | 15.50, 18.55 | 0.15 | ours is the GreenPAK |
 | crystal by the processor | 7.50, 19.80 | Y1 | 8.00, 19.75 | 0.50 | 0.5 mm to the right, or it would touch the processor |
-| small crystal | 4.30, 18.05 | Y2 | 4.29, 18.05 | 0.01 |  |
+| small crystal | 4.30, 18.05 | Y2 | 4.28, 18.05 | 0.02 |  |
 | inductor by the processor | 7.30, 23.15 | L2 | 7.30, 23.15 | 0.00 |  |
 | inductor above the processor | 1.60, 17.80 | L1 | 1.60, 17.75 | 0.05 |  |
 | inductor on the left arm | 1.60, 2.60 | L4 | 1.10, 2.35 | 0.56 | our boost chip beside it is wider |
@@ -96,8 +97,8 @@ good to about 0.3 mm. Ours comes from EasyEDA. Same place does not mean same cir
 | antenna spring, outer | 1.70, 26.45 | TP8 | 1.70, 26.85 | 0.40 | flat pad, the arms of our antenna strip press on it |
 | antenna spring, inner | 3.25, 26.45 | TP7 | 3.25, 25.85 | 0.60 | flat pad, the arms of our antenna strip press on it |
 
-Of the 84 small parts and empty pads on the front of WHOOP's board, 57 have one of ours within 0.5 mm. To get the same picture, our board also
-has 56 bare lands (15 on the front, 41 on the back). They sit on ground, carry no part and do nothing.
+Of the 84 small parts and empty pads on the front of WHOOP's board, 56 have one of ours within 0.5 mm. To get the same picture, our board also
+has 54 bare lands (13 on the front, 41 on the back). They sit on ground, carry no part and do nothing.
 
 ## Why LOOPØ is longer
 

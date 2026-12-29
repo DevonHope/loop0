@@ -124,7 +124,22 @@ export class Band extends EventTarget {
   light([a, b, c, d], ms = 1000) { return this.request(Cmd.LIGHT, Uint8Array.of(a, b, c, d, ms & 255, ms >> 8)); }
   /** Wake-up buzz at this Date, at most 8 days ahead. null = no alarm; also stops one that rings. Set the time first, and send it again after connecting. */
   setAlarm(d, effect = 14) { const b = new Uint8Array(5); new DataView(b.buffer).setUint32(0, d ? Math.floor(d / 1000) : 0, true); b[4] = effect; return this.request(Cmd.ALARM, b); }
+  /** Up to 8 alarms that the band keeps by itself, in place of its old list; [] clears it. Each is { minute, days, effect }: minutes after midnight, and the sum of
+   * 1 Monday, 2 Tuesday, 4 Wednesday ... 64 Sunday. Days 0 = rings once, then it is gone. They go by the time zone of setTime(): set the time first, and send the list again
+   * after connecting. A new list does not stop an alarm that rings, setAlarm(null) does. Resolves like alarms(). Older firmware: BandError UNKNOWN. */
+  async setAlarms(list) {
+    const b = new Uint8Array(1 + 4 * list.length), v = new DataView(b.buffer); b[0] = list.length;
+    list.forEach(({ minute, days = 0, effect = 14 }, i) => { v.setUint16(1 + 4 * i, minute, true); b[3 + 4 * i] = days; b[4 + 4 * i] = effect; });
+    return this.#alarms(await this.request(Cmd.ALARMS, b));
+  }
+  /** What the band holds now: { next, rings, list }. next: unix seconds of the next ring, 0 = none. rings: right now. */
+  async alarms() { return this.#alarms(await this.request(Cmd.ALARMS)); }
+  #alarms(r) { const { next, rings, count } = unpack('ALARMS_INFO', r); return { next, rings: rings === 1, list: Array.from({ length: count }, (_, i) => unpack('ALARM_ENTRY', r.subarray(6 + 4 * i))) }; }
   showBattery() { return this.request(Cmd.SHOW_BATTERY); }
+  /** The band answers, then starts again half a second later, and the link ends. Connect again, and set the time and the alarm: it forgets both.
+   * Minutes, raw signals and pairing stay. An update that waits goes in, and one still on trial goes out again.
+   * Fails with BUSY during a reading, and for a band with the update service also under 30 % battery off the charger. UNKNOWN from firmware 0.12.2 or older. */
+  restart() { return this.request(Cmd.RESTART); }
   stream(bits) { return this.request(Cmd.STREAM, Uint8Array.of(bits)); }
   /** Start with nothing on the metal frame, then rest a finger on it within 10 s. Watch 'ecg' and 'ecg_state'.
    * The Int16Array of an 'ecg' event has `missing`: samples lost on the way just before it. Never join the two sides, leave a gap of that length. ecgMissing is the total.

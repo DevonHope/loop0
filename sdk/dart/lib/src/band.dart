@@ -91,6 +91,21 @@ Uint8List _u32(List<int> values) {
   return d.buffer.asUint8List();
 }
 
+/// The band's own list of alarms.
+class AlarmList {
+  AlarmList._(Uint8List b)
+    : info = AlarmsInfo.unpack(b),
+      alarms = [for (var i = AlarmsInfo.size; i + AlarmEntry.size <= b.length; i += AlarmEntry.size) AlarmEntry.unpack(Uint8List.sublistView(b, i))];
+  final AlarmsInfo info;
+  final List<AlarmEntry> alarms;
+
+  /// when the next one rings, in unix seconds. 0: none, or nobody has told the band the time
+  int get next => info.next;
+
+  /// an alarm rings right now
+  bool get rings => info.rings == 1;
+}
+
 class Band {
   Band(this._transport, {this.timeout = const Duration(seconds: 5), this.idle = const Duration(seconds: 15)});
   final Transport _transport;
@@ -225,10 +240,11 @@ class Band {
     return Info.unpack(b.length >= Info.size ? b : (Uint8List(Info.size)..setAll(0, b)));
   }
 
-  Future<void> setTime([DateTime? time]) {
+  /// Without arguments: the clock of this device and its time zone. [east] is another time zone for the alarms, as the time to add to UTC.
+  Future<void> setTime([DateTime? time, Duration? east]) {
     final t = time ?? DateTime.now(), d = ByteData(6);
     d.setUint32(0, t.millisecondsSinceEpoch ~/ 1000, Endian.little);
-    d.setInt16(4, t.timeZoneOffset.inMinutes, Endian.little);
+    d.setInt16(4, (east ?? t.timeZoneOffset).inMinutes, Endian.little);
     return request(Cmd.setTime, d.buffer.asUint8List());
   }
 
@@ -243,7 +259,20 @@ class Band {
     effect,
   ]);
 
+  /// Up to 8 alarms that the band keeps by itself, in place of its old list; an empty one clears it. Days: the sum of 1 Monday, 2 Tuesday,
+  /// 4 Wednesday ... 64 Sunday; 0 = rings once, then it is gone. They go by the time zone of [setTime]: set the time first, and send the list
+  /// again after connecting. A new list does not stop an alarm that rings, `setAlarm(null)` does. Older firmware: [BandError] UNKNOWN.
+  Future<AlarmList> setAlarms(List<AlarmEntry> alarms) async => AlarmList._(await request(Cmd.alarms, [alarms.length, for (final a in alarms) ...a.pack()]));
+
+  /// What the band holds now, and when the next one rings.
+  Future<AlarmList> alarms() async => AlarmList._(await request(Cmd.alarms));
+
   Future<void> showBattery() => request(Cmd.showBattery);
+
+  /// The band answers, then starts again half a second later, and the link ends. Connect again, and set the time and the alarm: it forgets both.
+  /// Minutes, raw signals and pairing stay. An update that waits goes in, and one still on trial goes out again.
+  /// Throws BUSY during a reading, and for a band with the update service also under 30 % battery off the charger. UNKNOWN from firmware 0.12.2 or older.
+  Future<void> restart() => request(Cmd.restart);
   Future<void> stream(int bits) => request(Cmd.stream, [bits]);
 
   /// Start with nothing on the metal pad in the band's side, then rest a finger on it within 10 s. Watch [EcgSamples] and [EcgStateEvent].
