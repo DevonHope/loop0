@@ -3,7 +3,7 @@
 #   convert.sh <output folder> [board...]     boards: main-board sensor-board charging-coil charger-board
 # Writes <output>/Loop0_<Board>/ and prints the checks. Never writes into hardware/kicad itself: that
 # folder holds the files people edit. Needs Docker: KiCad 11 has the only command-line schematic
-# importer, KiCad 10 (the version in the web portal) does the rest.
+# importer, KiCad 10 (the format ZiroEDA uses) does the rest.
 set -euo pipefail
 K11=kicad/kicad:11.0.0-rc1
 K10=lscr.io/linuxserver/kicad:10.0.8-r0-ls164
