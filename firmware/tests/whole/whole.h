@@ -238,5 +238,6 @@ void afe_status(char *s, size_t n);
 int nand_spi(const struct spi_buf_set *t, const struct spi_buf_set *r);
 void nand_save(const char *file), nand_load(const char *file);
 void nand_status(char *s, size_t n);
-void imu_power(void);
+void imu_power(bool on);
+int imu_driver(void); /* what its driver does at its start: 5 s */
 bool imu_tapped(int times); /* true = the chip reports it */

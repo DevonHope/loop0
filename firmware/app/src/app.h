@@ -16,7 +16,7 @@ int afe_contact(void); /* skin on the metal frame: 1 yes, 0 no, negative = canno
 void afe_on_charger(bool charging); /* call every tick */
 bool afe_simulated(void);
 /* motion: read 100 times a second in its own thread, handed over as one mean per 40 ms, so fast knocks do not fold back */
-int imu_init(void);
+void imu_init(void); /* returns at once. The first samples come 6 s later */
 bool imu_take(float g[3]); /* the mean of the samples since the last call, in g; false = none */
 bool imu_double_tap(void); /* true once per double tap on the band */
 /* firmware update over the radio */

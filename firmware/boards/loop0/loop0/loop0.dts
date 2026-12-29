@@ -88,6 +88,7 @@
 			reg = <0>;
 			spi-max-frequency = <DT_FREQ_M(8)>;
 			int-gpios = <&gpio64_95 2 GPIO_ACTIVE_HIGH>;
+			zephyr,deferred-init; /* takes 5 s, the watchdog allows 4: started by app/src/imu.c, in its own thread */
 			accel-pwr-mode = <ICM45686_DT_ACCEL_LP>;
 			accel-fs = <ICM45686_DT_ACCEL_FS_8>;
 			accel-odr = <ICM45686_DT_ACCEL_ODR_100>;

@@ -89,7 +89,8 @@ struct thread { ucontext_t c; int64_t wake; void (*f)(void *, void *, void *); b
 static struct thread th[3];
 static ucontext_t home;
 static int running = -1, held;
-static void entry(int k) { th[k].f(NULL, NULL, NULL); die("a thread ended"); }
+static void sleep_until(int64_t t);
+static void entry(int k) { th[k].f(NULL, NULL, NULL); if (!k) die("main ended"); for (;;) sleep_until(INT64_MAX); }
 static void spawn(void (*f)(void *, void *, void *)) {
     for (int k = 0; k < 3; k++)
         if (!th[k].used) {
@@ -104,7 +105,10 @@ static void spawn(void (*f)(void *, void *, void *)) {
     die("too many threads");
 }
 static void sleep_until(int64_t t) {
-    MUST(running >= 0, "only a thread may sleep");
+    if (running < 0) { /* before main: nothing else runs */
+        ns = t > ns ? t : ns;
+        return;
+    }
     int me = running;
     th[me].wake = t > ns ? t : ns;
     swapcontext(&th[me].c, &home);
@@ -169,6 +173,7 @@ static struct keep {
     int bond, minor[2]; /* the paired phone, -1 = none; firmware in both places */
     size_t len[2];
     int restarts, dog, pak; /* and why */
+    bool imu_dead; /* the motion chip reads as all ones */
     bool nor_dead; /* the minute log's flash reads as busy for ever */
     int radio_bad, radio_minor; /* see world(): the radio of this firmware does not start */
     bool spoiled; /* the memory for address and pairing cannot be read */
@@ -509,10 +514,18 @@ static void smp_take(const uint8_t *b, size_t n) {
 /* ---------- pins, buses, small parts */
 extern struct icm45686_data imu_data;
 const struct device devs[DEV_COUNT] = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 0}, {6, &imu_data}, {7, 0}, {8, 0}, {9, 0}};
-static bool nor_on; /* its driver is started by the band's own code */
+static bool nor_on, imu_on; /* their drivers are started by the band's own code */
 static void nor_hang(void) { while (keep->nor_dead) k_msleep(50); } /* Zephyr waits without end for a chip that reads as busy */
-bool device_is_ready(const struct device *d) { return d && (d->id != DEV_log_flash || nor_on); }
-int device_init(const struct device *d) { MUST(d->id == DEV_log_flash && !nor_on, "started twice"); return nor_hang(), nor_on = true, 0; }
+bool device_is_ready(const struct device *d) { return d && (d->id != DEV_log_flash || nor_on) && (d->id != DEV_imu || imu_on); }
+int device_init(const struct device *d) {
+    if (d->id == DEV_imu) {
+        MUST(!imu_on, "started twice");
+        int e = imu_driver();
+        return imu_on = !e, e;
+    }
+    MUST(d->id == DEV_log_flash && !nor_on, "started twice");
+    return nor_hang(), nor_on = true, 0;
+}
 bool spi_is_ready_dt(const struct spi_dt_spec *s) { return s->node == DEV_log_flash; }
 int spi_transceive_dt(const struct spi_dt_spec *s, const struct spi_buf_set *t, const struct spi_buf_set *r) {
     MUST(s->node == DEV_log_flash && t->count == 1 && t->buffers[0].len == 1 && *(uint8_t *)t->buffers[0].buf == 5 && r->count == 2 && r->buffers[1].len == 1, "only asks for its status");
@@ -594,6 +607,7 @@ int haptics_start_output(const struct device *d) { (void)d; MUST(motor, "buzz on
 static float g_now[3];
 int sensor_sample_fetch(const struct device *d) {
     if (d->id == DEV_imu) {
+        MUST(imu_on, "read before its driver was started");
         double y = sqrt(1 - body.z * body.z);
         g_now[0] = (float)(body.shake * gauss()), g_now[1] = (float)(y + body.shake * gauss()), g_now[2] = (float)(body.z + body.shake * gauss());
     }
@@ -652,6 +666,8 @@ static void world(char *s) {
             keep->nor[i] = (uint8_t)(rand() >> 7);
     } else if (DO("nor")) { /* 0 = dead */
         keep->nor_dead = !a;
+    } else if (DO("motion")) { /* 0 = the motion chip is dead, from the next start on */
+        keep->imu_dead = !a;
     } else if (DO("hang")) { /* the main loop stops for so long */
         th[0].wake = ns + (int64_t)(a * 1e9);
     } else if (DO("lamps")) {
@@ -752,10 +768,12 @@ int main(int n, char **v) {
     MCUCTRL = &keep->regs;
     nand_load(in("nand"));
     bq_defaults();
-    imu_power();
+    imu_power(!keep->imu_dead);
     afe_power(false);
     extern int (*const sys_init_dog_start)(void), (*const sys_init_bus_free)(void);
     sys_init_dog_start(), sys_init_bus_free();
+    if (!IMU_LATE) /* what the devicetree says: before main, with nobody to feed the watchdog, or later by the band's own code */
+        device_init(&devs[DEV_imu]);
     spawn(band_thread);
     spawn(radio_thread);
     double t0 = wall();
@@ -800,7 +818,7 @@ int main(int n, char **v) {
             battery = battery > 100 ? 100 : battery < 0 ? 0 : battery;
             if (pack && ns - bq_heard > 25000000000LL) bq_defaults(); /* its own watchdog */
             gpak();
-            if (oops_at >= 0 && ns >= oops_at) th[0].wake = INT64_MAX; /* nothing feeds the watchdog any more */
+            if (oops_at >= 0 && ns >= oops_at) th[0].wake = INT64_MAX, next = next ? next : -1; /* nothing feeds the watchdog any more, not even if it was the main loop's turn */
             if (fed >= 0 && ns - fed > 4000000000LL) keep->dog++, restart("processor watchdog");
             if (kicked >= 0 && ns - kicked > 8000000000LL) keep->pak++, restart("GreenPAK");
         }

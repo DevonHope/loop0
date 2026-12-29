@@ -135,7 +135,7 @@ void power_leds(bool on) {
 }
 void power_kick(void) {}
 /* motion */
-int imu_init(void) { return 0; }
+void imu_init(void) {}
 bool imu_double_tap(void) {
     bool t = tapped || (tap_at >= 0 && ms >= tap_at);
     if (tap_at >= 0 && ms >= tap_at)

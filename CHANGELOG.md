@@ -1,5 +1,10 @@
 # What changed
 
+## Next
+
+| Before | Now | From |
+|---|---|---|
+| With 0.13.0 a real band would never finish starting. Setting up the motion chip takes 4.9 s, before the main program runs, and the watchdog restarts the band after 4 | The main program runs at once, and the motion chip is set up beside it. Motion, steps and taps begin about 6 s after the start. The files to flash do not have it yet. Tested on a computer, not on a real band | aL0NEW0LF (#18) |
 ## GreenPAK: circuit, simulation and import file, 29 December 2026
 
 The watchdog chip has its own [page](firmware/greenpak/README.md): a drawing of the circuit inside it, a simulation that anybody can run (`make greenpak`) and look at as curves, and a list
