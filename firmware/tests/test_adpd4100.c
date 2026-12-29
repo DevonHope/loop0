@@ -234,6 +234,30 @@ int main(void) {
             CHECK((c.ma_slot[1][1] > 0) == (way[w][1] == ADPD4100_PPG_SPO2) && (c.r[0x10] >> 8 > 0) == (way[w][1] != ADPD4100_PPG), "case %d, transfer %d: wrong light, mode %x", w, k, c.r[0x10]);
         }
     }
+    /* the chip starts again by itself at any moment of its set-up: an error, or silence, which the band notices, or all is set. Never a
+     * measurement with half of the settings */
+    int went[3] = {0};
+    for (int k = 0, hit = 1; hit; k++) {
+        static uint16_t good[REGS];
+        fresh();
+        c.reset_in = k;
+        int e = adpd4100_init(&d);
+        e = e ? e : adpd4100_run(&d, ADPD4100_PPG);
+        hit = !k || c.self_resets;
+        if (!k)
+            memcpy(good, c.r, sizeof good);
+        c.reset_in = 0;
+        int n = 0;
+        for (int i = 0; !e && i < 25; i++) {
+            nap(0, 40);
+            adpd4100_poll(&d);
+            n += adpd4100_ppg(&d, &g) == 0;
+        }
+        for (unsigned r = 0x0D; n && r < REGS; r++) /* the clocks are measured, the light level finds itself, the rest must be as always */
+            CHECK((r > 0x10 && r < 0x20) || (r >= 0x30 && r < 0x100) || c.r[r] == good[r], "start again at transfer %d: register %03x is %04x, not %04x", k, r, c.r[r], good[r]);
+        went[e ? 0 : n ? 1 : 2]++;
+    }
+    printf("the light chip starts again during its set-up, at each of %d transfers: %d errors, %d silent, %d as if nothing happened\n", went[0] + went[1] + went[2] - 2, went[0], went[2], went[1] - 2);
     /* the electrodes jump apart in the middle of a recording: the samples that costs are reported */
     fresh();
     adpd4100_init(&d);

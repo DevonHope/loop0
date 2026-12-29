@@ -1,0 +1,8 @@
+description: The rig's I2C bus
+compatible: "rig,i2c"
+include: [i2c-controller.yaml, pinctrl-device.yaml]
+properties:
+  scl-gpios:
+    type: phandle-array
+  sda-gpios:
+    type: phandle-array

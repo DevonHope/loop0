@@ -26,7 +26,7 @@
             exit(1);                                                                                                   \
         }                                                                                                              \
     } while (0)
-const struct device devs[DEV_COUNT] = {{0}, {1}, {2}, {3}, {4}, {5}};
+const struct device devs[DEV_COUNT] = {{0}, {1}, {2}, {3}, {4}, {5}, {6}};
 static const char *title;
 static int64_t ms;
 /* the world */
@@ -94,9 +94,21 @@ int pm_device_action_run(const struct device *d, enum pm_device_action a) {
     return *w = on, 0;
 }
 int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v) {
-    CHECK(b->dev->id == DEV_haptic && reg == 0x0C, "wrong register");
-    return *v = ms < play_until, 0;
+    CHECK(b->dev->id == DEV_haptic || b->dev->id == DEV_light, "wrong part");
+    return *v = b->dev->id == DEV_haptic && reg == 0x0C ? ms < play_until : 0x55, 0; /* the settings never change here: supply_dips in journey.py */
 }
+int i2c_reg_write_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t v) {
+    CHECK(0, "nothing to repair, but %d writes %02x to %02x", b->dev->id, v, reg);
+    return 0;
+}
+int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *v) {
+    CHECK(d->id == DEV_i2c5 && a == 8 && reg == 0xCB, "only the GreenPAK is asked like this");
+    return *v = 1, 0;
+}
+int i2c_recover_bus(const struct device *d) { return (void)d, 0; }
+int device_init(const struct device *d) { CHECK(0, "part %d runs already", d->id); return 0; }
+int gpio_pin_configure_dt(const struct gpio_dt_spec *p, int f) { return (void)p, (void)f, 0; }
+int gpio_pin_get_dt(const struct gpio_dt_spec *p) { return (void)p, 0; }
 int sensor_sample_fetch(const struct device *d) { return (void)d, temp_dead ? -EIO : 0; }
 int sensor_channel_get(const struct device *d, enum sensor_channel c, struct sensor_value *v) { return (void)d, (void)c, v->val1 = skin ? 33 : 24, v->val2 = temp_frozen ? 0 : (int32_t)(ms / 10000 % 2) * 10000, 0; }
 double sensor_value_to_double(const struct sensor_value *v) { return v->val1 + v->val2 * 1e-6; }
@@ -136,6 +148,8 @@ void power_leds(bool on) {
 void power_kick(void) {}
 /* motion */
 void imu_init(void) {}
+static int imu_agains; /* how often the band asked for a new start of the chip */
+void imu_again(void) { imu_agains++; }
 bool imu_double_tap(void) {
     bool t = tapped || (tap_at >= 0 && ms >= tap_at);
     if (tap_at >= 0 && ms >= tap_at)
@@ -481,6 +495,14 @@ static void motion_dead(void) { /* the motion sensor stops while somebody sleeps
         skin = false;
     if (AT(1204))
         CHECK(band.info.flags & LP0_FLAG_SENSOR_FAULT, "the phone is told");
+    if (AT(1211))
+        CHECK(imu_agains == 0, "not at once: it may come back by itself");
+    if (AT(1230))
+        CHECK(imu_agains == 1, "set up again after 10 s, %d", imu_agains);
+    if (AT(1290))
+        CHECK(imu_agains == 2, "after a minute more, %d", imu_agains);
+    if (AT(1790))
+        CHECK(imu_agains == 2, "then after ten, %d", imu_agains);
     if (AT(1800)) {
         CHECK(!(newest().flags & LP0_FLAG_ASLEEP), "nobody is there, and it sleeps on");
         imu_dead = false;

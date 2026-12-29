@@ -16,9 +16,27 @@ int afe_contact(void); /* skin on the metal frame: 1 yes, 0 no, negative = canno
 void afe_on_charger(bool charging); /* call every tick */
 bool afe_simulated(void);
 /* motion: read 100 times a second in its own thread, handed over as one mean per 40 ms, so fast knocks do not fold back */
-void imu_init(void); /* returns at once. The first samples come 6 s later */
+void imu_init(void);  /* returns at once. The first samples come 6 s later */
+void imu_again(void); /* sets the chip up from the beginning, in its own thread. Takes 6 s, without samples */
+bool imu_hung(void);  /* that thread has said nothing for 2 s. Setting up takes longer: only a hang if it lasts */
 bool imu_take(float g[3]); /* the mean of the samples since the last call, in g; false = none */
 bool imu_double_tap(void); /* true once per double tap on the band */
+/* small parts on the shared I2C wires, parts.c. All with the lock held */
+enum { PART_TEMP, PART_GAUGE, PART_MOTOR, PART_LIGHTS, PART_COUNT };
+void parts_init(void);
+void parts_tick(uint32_t now_ms, bool hold); /* every turn: what did not start is tried again, but not while hold */
+bool part_ok(int part);              /* its driver runs and the wires are free: it may be asked */
+bool part_start(int part);           /* now, whatever it takes. True = it runs */
+bool part_awake(int part, bool on);  /* motor and lights only. True = it is in the state asked for */
+void parts_asked(int64_t since);     /* after every request, with the time before it: notices stuck wires */
+bool parts_wires(void);              /* false = stuck, nobody should ask anything */
+bool parts_guard_bad(uint32_t now_ms); /* the GreenPAK is blank, or does not hear us: it keeps the light off */
+typedef struct {
+    uint32_t at;
+    uint8_t n;
+    bool was;
+} retry_t;
+bool retry(retry_t *r, bool bad, bool hold, uint32_t now_ms); /* true = try it again now, more and more rarely */
 /* firmware update over the radio */
 void update_init(lp0_dev_t *dev); /* does nothing in a build without the boot loader */
 void update_tick(uint32_t now_ms, bool phone); /* keeps a new firmware once it works with the phone */

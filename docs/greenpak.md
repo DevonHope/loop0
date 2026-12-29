@@ -96,6 +96,9 @@ You can repeat it: [how to open the file there](../firmware/greenpak/README.md#l
 - After a watchdog reset the band must kick again within about 3.8 s, or it gets one more reset. Measure the start-up time.
 - It cannot see a fault inside the LED driver, only cut its supply.
 
+## What the band says about it
+The band's firmware reads the version of this file (0xCB) over I2C after the start, and looks at pin 12 while it runs. If the chip is blank, or does not hear the kicks, the light stays off, and the phone gets the sensor fault flag. Everything else works.
+
 ## Test on the first chips, then on the first board
 The sketch's `t` covers the first six rows at 3.3 V. The rest needs a bench supply, a level shifter for the 1.8 V side and a meter.
 | Do | Must happen |

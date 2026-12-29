@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://certification.oshwa.org/in000109.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/oshw-certification-mark-IN000109-white.svg"><img src="docs/images/oshw-certification-mark-IN000109.svg" alt="OSHW certification mark, UID IN000109" width="180"></picture></a>
-  <br><sub>Version E7B</sub>
+  <br><sub>Certificate for version E7B</sub>
 </p>
 
 <p align="center">
@@ -219,7 +219,7 @@ docs/               how it works, open items, comparison, build and test
 | Charging | Drawn, checked and simulated. The skin gets warm: about 41 °C in a normal room. Coils to be tuned on real ones |
 | Pulse, HRV, sleep code | Tested with made-up signals. Sleep stages with recordings from another watch: 63 of 100 minutes right |
 | Update over Bluetooth | Written. Signed, and the old firmware comes back if the new one fails. Tested on a computer, not yet over a radio |
-| Whole band on a computer | All firmware files together, from pairing to an update: 30 stories and those of the app pass |
+| Whole band on a computer | All firmware files together, from pairing to an update: 48 stories and those of the app pass. The real program also runs on an emulated ARM processor, and the flash files in two models of the Ambiq chip, with every part failing in turn |
 | Static and radio noise | Calculated. The band is quiet, and the skin electrodes take a 15 kV spark. Open: a spark onto the USB contact of the charger, and mains hum in the ECG |
 | First band | Not built |
 

@@ -15,11 +15,21 @@
 struct device {
     int id;
 };
-enum { DEV_skin_temp, DEV_gauge, DEV_haptic, DEV_light, DEV_log_flash, DEV_watchdog0, DEV_COUNT };
+enum { DEV_skin_temp, DEV_gauge, DEV_haptic, DEV_light, DEV_log_flash, DEV_watchdog0, DEV_i2c5, DEV_COUNT };
 extern const struct device devs[DEV_COUNT];
 #define DT_ALIAS(a) DEV_##a
 #define DEVICE_DT_GET(n) (&devs[n])
+#define DT_NODELABEL(a) DEV_##a
 bool device_is_ready(const struct device *d);
+int device_init(const struct device *d);
+struct gpio_dt_spec {
+    int pin;
+};
+#define DT_PATH(x) 0
+#define GPIO_DT_SPEC_GET(n, p) {0} /* the only pin here: the GreenPAK's answer */
+#define GPIO_INPUT 1
+int gpio_pin_configure_dt(const struct gpio_dt_spec *p, int f);
+int gpio_pin_get_dt(const struct gpio_dt_spec *p);
 struct k_mutex {
     int held;
 };
@@ -79,6 +89,9 @@ struct i2c_dt_spec {
 };
 #define I2C_DT_SPEC_GET(n) {&devs[n]}
 int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v);
+int i2c_reg_write_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t v);
+int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *v);
+int i2c_recover_bus(const struct device *d);
 enum pm_device_action { PM_DEVICE_ACTION_SUSPEND, PM_DEVICE_ACTION_RESUME };
 int pm_device_action_run(const struct device *d, enum pm_device_action a);
 #define LOG_MODULE_REGISTER(...) extern const struct device devs[DEV_COUNT]

@@ -48,11 +48,15 @@ void say(const char *f, ...) {
 /* ---------- the wearer */
 struct body body = {.hr = 62, .jitter = 30, .shake = .003, .z = .2, .temp = 24, .blood = 1};
 static struct { double beat, rr, last, last_rr; } heartbeat;
+static double rr_[64]; /* the last beats that really were */
+static unsigned rr_n;
+static double true_rate(double span) { double t = 0; int n = 0; while (n < 64 && n < (int)rr_n && t < span) t += rr_[(rr_n - 1 - (unsigned)n++) % 64]; return n ? 60 * n / t : 0; }
 static void beats(double t) {
     if (heartbeat.rr <= 0)
         heartbeat.rr = 60 / body.hr, heartbeat.beat = t;
     while (t - heartbeat.beat >= heartbeat.rr) {
         heartbeat.last = heartbeat.beat, heartbeat.last_rr = heartbeat.rr;
+        rr_[rr_n++ % 64] = heartbeat.rr;
         heartbeat.beat += heartbeat.rr;
         heartbeat.rr = 60 / body.hr + body.jitter * .001 * gauss();
     }
@@ -118,12 +122,14 @@ static int64_t rel(int64_t d) { /* a sleep ends on a tick of 1/1024 s, one later
     double tick = 1e9 / 1024;
     return (int64_t)((floor(ns / tick) + ceil(d / tick) + 1) * tick) + 1;
 }
-int32_t k_sleep(k_timeout_t t) { return sleep_until(t.at ? t.ms * 1000000 : ns + t.ms * 1000000), 0; }
+static int64_t early;
+int32_t k_sleep(k_timeout_t t) { return sleep_until(t.at ? (t.ms - early) * 1000000 : ns + t.ms * 1000000), 0; }
 int32_t k_msleep(int32_t ms) { return sleep_until(rel(ms * 1000000LL)), 0; }
 int32_t k_usleep(int32_t us) { return sleep_until(rel(us * 1000LL)), 0; }
 void k_busy_wait(uint32_t us) { ns += us * 1000LL; }
-int64_t k_uptime_get(void) { return ns / 1000000; }
-uint32_t k_uptime_get_32(void) { return (uint32_t)(ns / 1000000); }
+static int64_t early; /* ms */
+int64_t k_uptime_get(void) { return early + ns / 1000000; }
+uint32_t k_uptime_get_32(void) { return (uint32_t)k_uptime_get(); }
 int64_t k_uptime_ticks(void) { return ns += 2000, (int64_t)(ns * 1024.0 / 1e9); }
 uint64_t k_ticks_to_us_near64(uint64_t t) { return (t * 1000000 + 512) / 1024; }
 static int lockers; /* who waits gets it at once, before the one that gave it back */
@@ -144,6 +150,8 @@ void k_thread_create(struct k_thread *t, char *s, size_t n, void (*f)(void *, vo
     (void)t, (void)s, (void)n, (void)a, (void)b, (void)c, (void)prio, (void)opt, (void)d;
     spawn(f);
 }
+static int64_t cut_power = -1;
+static int cut_write; /* how many writes until the power fails, 0 = never */
 static struct { struct k_work_delayable *w; int64_t at; } jobs[4] = {{0, -1}, {0, -1}, {0, -1}, {0, -1}};
 void k_work_init_delayable(struct k_work_delayable *w, void (*fn)(struct k_work *)) {
     int i = 0;
@@ -175,6 +183,15 @@ static struct keep {
     int restarts, dog, pak; /* and why */
     bool imu_dead; /* the motion chip reads as all ones */
     bool nor_dead; /* the minute log's flash reads as busy for ever */
+    bool nand_dead; /* the raw memory reads as all ones */
+    uint8_t part[DEV_COUNT + 1]; /* small parts on the shared I2C wires. 1 = does not answer */
+    int wires; /* 1 = a part holds them down until nine clocks free it, 2 = for good */
+    struct gpak gpak;
+    bool gpak_on, kick_cut;
+    uint8_t in[1 << 16];
+    size_t in_n;
+    double boot_s; /* what the boot loader takes before our firmware starts */
+    double early_ms; /* the clock of the system starts here and not at 0 */
     int radio_bad, radio_minor; /* see world(): the radio of this firmware does not start */
     bool spoiled; /* the memory for address and pairing cannot be read */
     struct regs regs;
@@ -185,11 +202,16 @@ static char path[512];
 static const char *in(const char *f) { static char p[600]; return snprintf(p, sizeof p, "%s/%s", path, f), p; }
 static void out(char kind, const void *b, size_t n);
 static void restart(const char *why) {
+    bool power = !strcmp(why, "power cut"); /* everything forgets, the clock too */
     say("RESTART: %s", why);
     out('R', why, strlen(why));
     keep->world_s += ns * 1e-9;
     keep->body = body, keep->pack = pack, keep->battery = battery;
     keep->restarts++;
+    if (power)
+        memset(&keep->regs, 0, sizeof keep->regs), keep->gpak_on = false;
+    else
+        gpak_keep(&keep->gpak, false), keep->gpak_on = true;
     /* MCUboot, in short: a new one that was asked for comes in on trial, one that was not kept goes out. The real one is in test_boot.py */
     if (keep->pending || (keep->trial && !keep->kept)) {
         static uint8_t t[SLOT];
@@ -228,11 +250,14 @@ static void out(char kind, const void *b, size_t n) {
     put(h, 3);
     put(b, n);
 }
+/* "#7 status" is answered with "#7 ...": a restart may swallow an answer, and the next one must not be taken for it */
+static int asked = -1, asked_skip = -1;
 static void answer(const char *f, ...) {
     char s[1200];
+    int n = asked >= 0 ? snprintf(s, sizeof s, "#%d ", asked) : 0;
     va_list a;
     va_start(a, f);
-    int n = vsnprintf(s, sizeof s, f, a);
+    n += vsnprintf(s + n, sizeof s - (size_t)n, f, a);
     va_end(a);
     out('T', s, (size_t)n);
 }
@@ -515,13 +540,44 @@ static void smp_take(const uint8_t *b, size_t n) {
 extern struct icm45686_data imu_data;
 const struct device devs[DEV_COUNT] = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {4, 0}, {5, 0}, {6, &imu_data}, {7, 0}, {8, 0}, {9, 0}};
 static bool nor_on, imu_on; /* their drivers are started by the band's own code */
+/* The small parts on the shared wires. Zephyr's drivers fail at the first request that goes wrong; stuck wires cost 500 ms each time
+ * (i2c_ambiq.c). The motor and the light driver hang on the cell itself: a dip there resets them while the processor runs on */
+#define CHARGER DEV_COUNT
+static bool started[DEV_COUNT], motor = true, lamps = true; /* Zephyr starts both drivers awake */
+/* the registers their drivers set at the start: number, value after a reset, value set */
+static const uint8_t set_up[2][6][3] = {{{0x16, 0x3E, 0x35}, {0x17, 0x8C, 0x56}, {0x1A, 0x36, 0xB6}, {0x1D, 0xA0, 0xA1}}, {{0x05, 0xAF, 0xC8}, {0x06, 0xAF, 0xC8}, {0x07, 0xAF, 0xC8}, {0x0F, 0xAF, 0xC8}, {0x08, 0, 0x21}, {0x70, 0x39, 0}}};
+static uint8_t rg[2][256];
+static void part_regs(int id, int how) { for (int i = 0; i < 6; i++) rg[id == DEV_light][set_up[id == DEV_light][i][0]] = set_up[id == DEV_light][i][how]; }
+static bool is_set(int id) { for (int i = 0; i < 6; i++) if (rg[id == DEV_light][set_up[id == DEV_light][i][0]] != set_up[id == DEV_light][i][2]) return false; return true; }
+static int stood; /* requests that stood on stuck wires for half a second */
+static int wire(int part, int requests) {
+    for (int i = 0; i < requests; i++) {
+        if (keep->wires)
+            return stood++, k_msleep(500), -ETIMEDOUT;
+        ns += 100000;
+        if (keep->part[part])
+            return -EIO;
+    }
+    return 0;
+}
+static int driver_start(int id) { /* what the driver of Zephyr does at its start */
+    static const int asks[DEV_COUNT] = {[DEV_skin_temp] = 1, [DEV_gauge] = 1, [DEV_haptic] = 14, [DEV_light] = 9};
+    int e = wire(id, asks[id]);
+    if (!e && id == DEV_haptic) k_msleep(100), part_regs(id, 2), motor = true;
+    if (!e && id == DEV_light) part_regs(id, 2), lamps = true;
+    return started[id] = !e, e;
+}
 static void nor_hang(void) { while (keep->nor_dead) k_msleep(50); } /* Zephyr waits without end for a chip that reads as busy */
-bool device_is_ready(const struct device *d) { return d && (d->id != DEV_log_flash || nor_on) && (d->id != DEV_imu || imu_on); }
+bool device_is_ready(const struct device *d) { return d && (d->id != DEV_log_flash || nor_on) && (d->id != DEV_imu || imu_on) && (d->id > DEV_light || started[d->id]); }
 int device_init(const struct device *d) {
     if (d->id == DEV_imu) {
         MUST(!imu_on, "started twice");
         int e = imu_driver();
         return imu_on = !e, e;
+    }
+    if (d->id <= DEV_light) {
+        MUST(!started[d->id], "started twice");
+        return driver_start(d->id);
     }
     MUST(d->id == DEV_log_flash && !nor_on, "started twice");
     return nor_hang(), nor_on = true, 0;
@@ -531,17 +587,22 @@ int spi_transceive_dt(const struct spi_dt_spec *s, const struct spi_buf_set *t, 
     MUST(s->node == DEV_log_flash && t->count == 1 && t->buffers[0].len == 1 && *(uint8_t *)t->buffers[0].buf == 5 && r->count == 2 && r->buffers[1].len == 1, "only asks for its status");
     return *(uint8_t *)r->buffers[1].buf = keep->nor_dead ? 0xFF : 0, 0;
 }
-int i2c_recover_bus(const struct device *d) { MUST(d->id == NODE_i2c5, "wrong bus"); return 0; }
+int i2c_recover_bus(const struct device *d) { MUST(d->id == NODE_i2c5, "wrong bus"); ns += 100000; if (keep->wires == 1) keep->wires = 0; return keep->wires ? -EBUSY : 0; }
 static bool pin[P_COUNT], gpak_on;
 static int64_t kicked = -1, fed = -1;
 static double lit; /* seconds with light */
-static void gpak(void) { /* the watchdog chip: light only while kicks come, the band allows it and no charger is there */
-    bool now = pin[P_led_en_gpios] && !pack && kicked >= 0 && ns - kicked < 1000000000LL;
+static int64_t gpak_ns; /* its own time has come this far */
+static bool gpak_resets, kick_cut; /* the wire that carries the kicks is open */
+static bool kick_level;
+static void gpak(void) { /* the watchdog chip, from its real file: chip_gpak.c */
+    gpak_resets |= gpak_pass((ns - gpak_ns) * 1e-9), gpak_ns = ns;
+    if (!kick_cut) kick_level = pin[P_wdt_kick_gpios];
+    bool now = gpak_pins(kick_level, !pack, pin[P_led_en_gpios])->light;
     if (now != gpak_on)
         afe_power(gpak_on = now);
 }
 bool gpio_is_ready_dt(const struct gpio_dt_spec *p) { return p != NULL; }
-int gpio_pin_configure_dt(const struct gpio_dt_spec *p, int f) { (void)f; return pin[p->pin] = false, 0; }
+int gpio_pin_configure_dt(const struct gpio_dt_spec *p, int f) { (void)f; return pin[p->pin] = false, gpak(), 0; }
 int gpio_pin_set_dt(const struct gpio_dt_spec *p, int v) {
     if (p->pin == P_afe_trig_gpios && v && !pin[p->pin])
         afe_trigger();
@@ -550,12 +611,17 @@ int gpio_pin_set_dt(const struct gpio_dt_spec *p, int v) {
         gpak();
     return 0;
 }
-int gpio_pin_get_dt(const struct gpio_dt_spec *p) { return p->pin == P_chg_pg_gpios ? pack : pin[p->pin]; }
+int gpio_pin_get_dt(const struct gpio_dt_spec *p) { return p->pin == P_supervisor_irq_gpios ? gpak_pins(kick_level, !pack, pin[P_led_en_gpios])->tripped : p->pin == P_chg_pg_gpios ? pack : pin[p->pin]; }
 int gpio_pin_toggle_dt(const struct gpio_dt_spec *p) { return kicked = ns, pin[p->pin] = !pin[p->pin], gpak(), 0; }
 int spi_write(const struct device *d, const struct spi_config *c, const struct spi_buf_set *t) { return spi_transceive(d, c, t, NULL); }
 int spi_transceive(const struct device *d, const struct spi_config *c, const struct spi_buf_set *t, const struct spi_buf_set *r) {
     bool afe = c->cs.gpio.pin == P_afe_cs_gpios;
     MUST(d->id == (afe ? NODE_spi6 : NODE_spi2), "wrong bus");
+    if (!c->cs.cs_is_gpio || (!afe && keep->nand_dead)) { /* without that flag Zephyr never moves the select pin (spi_context.h), and nobody listens or answers */
+        for (size_t i = 0; r && i < r->count; i++)
+            if (r->buffers[i].buf) memset(r->buffers[i].buf, 0xFF, r->buffers[i].len);
+        return ns += 20000, 0;
+    }
     int e = afe ? afe_spi(t, r) : nand_spi(t, r);
     const struct spi_buf_set *l = r ? r : t;
     for (size_t i = 0; i < l->count; i++)
@@ -567,9 +633,14 @@ static int64_t bq_heard;
 static int64_t play_until = -1;
 static int played, taps_seen;
 static double charge_ma(void) { return !pack ? 0 : bq[0x13] * (bq[0x14] & 0x80 ? 2.5 : 1.25); }
-int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v) { MUST(b->dev->id == DEV_haptic && reg == 0x0C, "wrong register"); return *v = ns < play_until, 0; }
-static bool bq_awake(uint16_t a) { MUST(a == BQ_ADDR, "nobody at %x", a); return pack || pin[P_chg_lp_gpios]; }
-int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *v) { MUST(d->id == NODE_i2c5, "wrong bus"); return bq_awake(a) ? bq_heard = ns, *v = bq[reg], 0 : -EIO; }
+int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v) {
+    int id = b->dev->id, e = wire(id, 1);
+    MUST(id == DEV_haptic || id == DEV_light, "wrong part");
+    return e ? e : (*v = id == DEV_haptic && reg == 0x0C ? ns < play_until : rg[id == DEV_light][reg], 0);
+}
+int i2c_reg_write_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t v) { int e = wire(b->dev->id, 1); return e ? e : (rg[b->dev->id == DEV_light][reg] = v, 0); }
+static bool bq_awake(uint16_t a) { MUST(a == BQ_ADDR, "nobody at %x", a); return !wire(CHARGER, 1) && (pack || pin[P_chg_lp_gpios]); }
+int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *v) { MUST(d->id == NODE_i2c5, "wrong bus"); if (a == 8) { if (keep->wires) return stood++, k_msleep(500), -ETIMEDOUT; return *v = keep->gpak.dead ? 0 : gpak_byte(reg), 0; } return bq_awake(a) ? bq_heard = ns, *v = bq[reg], 0 : -EIO; }
 int i2c_reg_write_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t v) { MUST(d->id == NODE_i2c5, "wrong bus"); return bq_awake(a) ? bq_heard = ns, bq[reg] = v, 0 : -EIO; }
 static void bq_defaults(void) { memset(bq, 0, sizeof bq), bq[0x12] = 0x3C, bq[0x13] = 8, bq[0x14] = 2, bq[0x65] = 0x27; }
 uint32_t am_hal_pwrctrl_sram_config(am_hal_pwrctrl_sram_memcfg_t *c) { (void)c; return 0; }
@@ -578,16 +649,20 @@ int flash_write(const struct device *d, long a, const void *b, size_t n) {
     (void)d;
     MUST(nor_on && a >= 0 && a + n <= sizeof keep->nor, "log address");
     nor_hang();
+    bool cut = cut_write && !--cut_write;
+    if (cut) n = n * (size_t)(rand() % 100) / 100;
     for (size_t i = 0; i < n; i++)
         keep->nor[a + (long)i] &= ((const uint8_t *)b)[i];
+    if (cut) restart("power cut");
     return 0;
 }
-int flash_erase(const struct device *d, long a, size_t n) { (void)d; MUST(nor_on && a % 4096 == 0 && n == 4096, "erase"); nor_hang(); memset(keep->nor + a, 0xFF, n); k_msleep(50); return 0; } /* 45 ms, asked every 50 */
-static bool motor = true, lamps = true; /* Zephyr starts both drivers awake */
+int flash_erase(const struct device *d, long a, size_t n) { (void)d; MUST(nor_on && a % 4096 == 0 && n == 4096, "erase"); nor_hang(); if (cut_write && !--cut_write) { for (size_t i = 0; i < n; i++) keep->nor[a + (long)i] |= (uint8_t)(rand() >> 5); restart("power cut"); } memset(keep->nor + a, 0xFF, n); k_msleep(50); return 0; } /* 45 ms, asked every 50 */
 static uint8_t lamp[4], seen_lamp[4];
 int led_set_brightness(const struct device *d, uint32_t ch, uint8_t pct) {
     (void)d;
     MUST(lamps, "a light was set while its driver sleeps");
+    int e = wire(DEV_light, 2);
+    if (e || !is_set(DEV_light)) return e;
     static const uint8_t place[4] = {2, 1, 0, 3};
     lamp[place[ch]] = pct;
     seen_lamp[place[ch]] = pct > seen_lamp[place[ch]] ? pct : seen_lamp[place[ch]];
@@ -596,22 +671,30 @@ int led_set_brightness(const struct device *d, uint32_t ch, uint8_t pct) {
 int pm_device_action_run(const struct device *d, enum pm_device_action a) {
     bool on = a == PM_DEVICE_ACTION_RESUME, *w = d->id == DEV_haptic ? &motor : &lamps;
     MUST(d->id == DEV_haptic || d->id == DEV_light, "wrong part put to sleep");
+    MUST(started[d->id], "a driver that never started");
     if (*w == on)
         return -EALREADY;
+    int e = wire(d->id, 2);
+    if (e) return e;
     MUST(on || d->id != DEV_haptic || ns >= play_until, "the buzz was cut off");
     MUST(on || d->id != DEV_light || !(lamp[0] | lamp[1] | lamp[2] | lamp[3]), "the lights went out by themselves");
     return *w = on, 0;
 }
-int drv2605_haptic_config(const struct device *d, int s, const union drv2605_config_data *c) { (void)d, (void)s, (void)c; return 0; }
-int haptics_start_output(const struct device *d) { (void)d; MUST(motor, "buzz on a sleeping motor driver"); return play_until = ns + 900000000, played++, 0; }
+static int weak; /* buzzes of a motor driver that has lost its settings: the wrong kind of motor, hardly felt */
+int drv2605_haptic_config(const struct device *d, int s, const union drv2605_config_data *c) { (void)d, (void)s, (void)c; return wire(DEV_haptic, 9); }
+int haptics_start_output(const struct device *d) { (void)d; MUST(motor, "buzz on a sleeping motor driver"); int e = wire(DEV_haptic, 2); if (e) return e; if (!is_set(DEV_haptic)) return weak++, 0; return play_until = ns + 900000000, played++, 0; }
 static float g_now[3];
+static bool imu_hangs; /* its bus never gives an answer: the thread waits for ever */
 int sensor_sample_fetch(const struct device *d) {
     if (d->id == DEV_imu) {
         MUST(imu_on, "read before its driver was started");
         double y = sqrt(1 - body.z * body.z);
         g_now[0] = (float)(body.shake * gauss()), g_now[1] = (float)(y + body.shake * gauss()), g_now[2] = (float)(body.z + body.shake * gauss());
+        while (imu_hangs) k_msleep(1000);
+        return imu_sample(g_now);
     }
-    return 0;
+    MUST(started[d->id], "read before its driver was started");
+    return wire(d->id, 1);
 }
 static struct sensor_value value(double x) { return (struct sensor_value){(int32_t)x, (int32_t)((x - (int32_t)x) * 1e6)}; }
 int sensor_channel_get(const struct device *d, enum sensor_channel c, struct sensor_value *v) {
@@ -627,7 +710,7 @@ int sensor_channel_get(const struct device *d, enum sensor_channel c, struct sen
 double sensor_value_to_double(const struct sensor_value *v) { return v->val1 + v->val2 * 1e-6; }
 static sensor_trigger_handler_t on_tap;
 int sensor_trigger_set(const struct device *d, const struct sensor_trigger *t, sensor_trigger_handler_t h) { MUST(d->id == DEV_imu && t->type == SENSOR_TRIG_MOTION, "trigger"); return on_tap = h, 0; }
-int fuel_gauge_get_prop(const struct device *d, int p, union fuel_gauge_prop_val *v) { (void)d, (void)p; return v->relative_state_of_charge_pct = (uint8_t)battery, 0; }
+int fuel_gauge_get_prop(const struct device *d, int p, union fuel_gauge_prop_val *v) { (void)p; MUST(started[d->id], "read before its driver was started"); int e = wire(DEV_gauge, 3); return e ? e : (v->relative_state_of_charge_pct = (uint8_t)battery, 0); }
 int wdt_install_timeout(const struct device *d, const struct wdt_timeout_cfg *c) { (void)d; MUST(c->window.max == 4000, "watchdog"); return 0; }
 int wdt_setup(const struct device *d, uint8_t o) { (void)d, (void)o; return fed = ns, 0; }
 int wdt_feed(const struct device *d, int ch) { (void)d, (void)ch; return fed = ns, 0; }
@@ -640,6 +723,7 @@ static void world(char *s) {
     sscanf(s, "%19s %lf %lf", w, &a, &b);
 #define DO(x) (!strcmp(w, x))
     if (DO("skip")) { /* seconds, as fast as this computer can. Answers when they are over */
+        asked_skip = asked;
         skip_to = ns + (int64_t)(a * 1e9);
         return;
     }
@@ -666,8 +750,31 @@ static void world(char *s) {
             keep->nor[i] = (uint8_t)(rand() >> 7);
     } else if (DO("nor")) { /* 0 = dead */
         keep->nor_dead = !a;
+    } else if (DO("nand")) { /* 0 = dead */
+        keep->nand_dead = !a;
+    } else if (!strcmp(w, "temp") || !strcmp(w, "gauge") || !strcmp(w, "motor") || !strcmp(w, "lights") || !strcmp(w, "charger")) {
+        /* 0 = well, 1 = does not answer, 2 = it has just started again by itself, with nothing set */
+        int id = DO("temp") ? DEV_skin_temp : DO("gauge") ? DEV_gauge : DO("motor") ? DEV_haptic : DO("lights") ? DEV_light : CHARGER;
+        keep->part[id] = a == 1;
+        if (a == 2 && id == DEV_haptic) part_regs(id, 1), play_until = -1;
+        if (a == 2 && id == DEV_light) part_regs(id, 1), memset(lamp, 0, 4);
+    } else if (DO("wires")) keep->wires = (int)a; /* see struct keep */
+    else if (DO("gpak")) { /* its clock in Hz; 0 = a blank chip. Power goes and comes */
+        keep->gpak.hz = a, keep->gpak.dead = !a;
+        restart("power cut");
+    } else if (DO("kicks")) kick_cut = !a, keep->kick_cut = b; /* 0 = the wire to the GreenPAK is open. Second number: also after the next start */
+    else if (DO("boot")) keep->boot_s = a;
+    else if (DO("cut")) cut_power = ns + (int64_t)(a * 1e9); /* no more power, after so many seconds */
+    else if (DO("cut_write")) cut_write = (int)a; /* in the middle of the n-th write or erase of the minute log */
+    else if (DO("cut_raw")) nand_cut((int)a); /* the same for the raw memory */
+    else if (DO("early")) { /* restart with the system's clock so many seconds before its 32 bits are full, 49.7 days */
+        keep->early_ms = 4294967296. - a * 1000;
+        restart("power cut");
     } else if (DO("motion")) { /* 0 = the motion chip is dead, from the next start on */
         keep->imu_dead = !a;
+    } else if (DO("motion_chip")) { /* now, see imu_fault(). 4: the thread that asks it hangs */
+        if (a == 4) imu_hangs = true;
+        else imu_fault((int)a);
     } else if (DO("hang")) { /* the main loop stops for so long */
         th[0].wake = ns + (int64_t)(a * 1e9);
     } else if (DO("lamps")) {
@@ -677,8 +784,8 @@ static void world(char *s) {
     } else if (DO("status")) {
         char p[300], q[200];
         afe_status(p, sizeof p), nand_status(q, sizeof q);
-        answer("uptime=%.2f world=%.2f lit=%.2f buzz=%d motor=%d lamps=%d charge_ma=%.2f bond=%d advertising=%d minor=%d trial=%d kept=%d restarts=%d dog=%d pak=%d dropped=%d battery=%.1f %s %s", ns * 1e-9,
-               keep->world_s + ns * 1e-9, lit, played, motor, lamps, charge_ma(), keep->bond, advertising, keep->minor[0], keep->trial, keep->kept, keep->restarts, keep->dog, keep->pak, dropped, battery, p, q);
+        answer("light_on=%d stood=%d rate=%.2f uptime=%.2f world=%.2f lit=%.2f buzz=%d weak=%d temp_set=%d gauge_set=%d motor=%d lamps=%d charge_ma=%.2f bond=%d advertising=%d minor=%d trial=%d kept=%d restarts=%d dog=%d pak=%d dropped=%d battery=%.1f %s %s", gpak_on, stood, true_rate(8), ns * 1e-9,
+               keep->world_s + ns * 1e-9, lit, played, weak, started[DEV_skin_temp], started[DEV_gauge], motor, lamps, charge_ma(), keep->bond, advertising, keep->minor[0], keep->trial, keep->kept, keep->restarts, keep->dog, keep->pak, dropped, battery, p, q);
         return;
     } else {
         answer("unknown: %s", s);
@@ -713,32 +820,36 @@ static void phone(uint8_t kind, uint8_t *b, size_t n) {
         }
         break;
     case 'd': hang_up_link(0x13); break;
-    case 't': b[n] = 0; world((char *)b); break;
+    case 't': {
+        b[n] = 0;
+        char *s = (char *)b;
+        asked = -1;
+        if (*s == '#') asked = (int)strtol(s + 1, &s, 10), s += *s == ' ';
+        world(s);
+        break;
+    }
     default: die("unknown message %d", kind);
     }
 }
-static void listen_in(int wait_ms) {
-    static uint8_t q[1 << 16];
-    static size_t n;
+static void listen_in(int wait_ms) { /* what came in is kept over a restart, or a command would be lost, or half of one */
+    uint8_t *q = keep->in;
     struct pollfd p = {0, POLLIN, 0};
     if (poll(&p, 1, wait_ms) > 0) {
-        ssize_t k = read(0, q + n, sizeof q - n);
+        ssize_t k = read(0, q + keep->in_n, sizeof keep->in - keep->in_n);
         if (k <= 0)
             ended = true;
         else
-            n += (size_t)k;
+            keep->in_n += (size_t)k;
     }
-    size_t at = 0;
-    while (skip_to < 0 && !held && n - at >= 3 && n - at >= 2u + (size_t)(q[at] | q[at + 1] << 8)) {
-        size_t len = (size_t)(q[at] | q[at + 1] << 8);
+    while (skip_to < 0 && !held && keep->in_n >= 3 && keep->in_n >= 2u + (size_t)(q[0] | q[1] << 8)) {
+        size_t len = (size_t)(q[0] | q[1] << 8);
         static uint8_t m[2048];
         MUST(len && len < sizeof m, "message of %zu bytes", len);
-        memcpy(m, q + at + 2, len);
-        at += 2 + len;
-        phone(m[0], m + 1, len - 1);
+        memcpy(m, q + 2, len);
+        keep->in_n -= 2 + len;
+        memmove(q, q + 2 + len, keep->in_n);
+        phone(m[0], m + 1, len - 1); /* may restart the band, and not come back */
     }
-    memmove(q, q + at, n - at);
-    n -= at;
 }
 static int due(void) { for (int k = 0; k < 4; k++) if (jobs[k].at >= 0 && jobs[k].at <= ns) return k; return -1; }
 static double wall(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec * 1e-9; }
@@ -764,14 +875,25 @@ int main(int n, char **v) {
         if (w)
             keep->len[0] = fread(keep->slot[0], 1, SLOT, w), keep->minor[0] = keep->slot[0][21], fclose(w);
     }
+    if (getenv("LOOP0_SEED")) rng_ += (uint32_t)atoi(getenv("LOOP0_SEED")) * 104729; /* another wearer */
     fw_minor = keep->minor[0];
     MCUCTRL = &keep->regs;
     nand_load(in("nand"));
     bq_defaults();
     imu_power(!keep->imu_dead);
     afe_power(false);
+    early = (int64_t)keep->early_ms;
+    kick_cut = keep->kick_cut;
+    if (keep->gpak_on) {
+        gpak_keep(&keep->gpak, true);
+        if (gpak_pass(keep->boot_s)) /* it reset the processor while the boot loader ran. That starts again, and goes on with what it did */
+            keep->pak++;
+    } else
+        gpak_power(keep->gpak.hz ? keep->gpak.hz : 2048, keep->gpak.dead);
     extern int (*const sys_init_dog_start)(void), (*const sys_init_bus_free)(void);
     sys_init_dog_start(), sys_init_bus_free();
+    for (int id = DEV_skin_temp; id <= DEV_light && PARTS_LATE < 4; id++)
+        driver_start(id);
     if (!IMU_LATE) /* what the devicetree says: before main, with nobody to feed the watchdog, or later by the band's own code */
         device_init(&devs[DEV_imu]);
     spawn(band_thread);
@@ -787,7 +909,8 @@ int main(int n, char **v) {
         for (int k = 0; k < 3; k++)
             if (th[k].used && (next < 0 ? th[k].wake <= at : th[k].wake < at))
                 at = th[k].wake, next = k;
-        if (gpak_on && kicked + 1000000001LL < at) at = kicked + 1000000001LL, next = -1; /* the watchdog chip counts by itself */
+        if (gpak_next() < 1e6 && gpak_ns + (int64_t)(gpak_next() * 1e9) + 1000 < at) at = gpak_ns + (int64_t)(gpak_next() * 1e9) + 1000, next = -1; /* the watchdog chip counts by itself */
+        if (cut_power >= 0 && cut_power < at) at = cut_power, next = -1;
         if (!held) {
             for (int k = 0; k < 4; k++) if (jobs[k].at >= 0 && jobs[k].at < at) SOON(jobs[k].at);
             SOON(cut_at);
@@ -799,6 +922,7 @@ int main(int n, char **v) {
             if (skip_to >= 0) {
                 ns = skip_to > ns ? skip_to : ns;
                 skip_to = -1;
+                asked = asked_skip;
                 t0 = wall() - ns * 1e-9 / speed;
                 answer("ok");
                 listen_in(0);
@@ -811,7 +935,10 @@ int main(int n, char **v) {
             if (gpak_on) lit += (at - ns) * 1e-9;
             ns = at;
         }
-        if (gpak_on && ns - kicked > 1000000000LL) gpak();
+        if (cut_power >= 0 && ns >= cut_power) restart("power cut");
+        if (gpak_next() < 1e6 && gpak_ns + (int64_t)(gpak_next() * 1e9) < ns) gpak();
+        if (nand_off()) restart("power cut");
+        if (gpak_resets) keep->pak++, restart("GreenPAK");
         if (ns >= second) { /* once a second */
             second = ns + 1000000000;
             battery += pack ? charge_ma() / 120. * 100 / 3600 : -100. / (12 * 86400);
@@ -820,7 +947,6 @@ int main(int n, char **v) {
             gpak();
             if (oops_at >= 0 && ns >= oops_at) th[0].wake = INT64_MAX, next = next ? next : -1; /* nothing feeds the watchdog any more, not even if it was the main loop's turn */
             if (fed >= 0 && ns - fed > 4000000000LL) keep->dog++, restart("processor watchdog");
-            if (kicked >= 0 && ns - kicked > 8000000000LL) keep->pak++, restart("GreenPAK");
         }
         if (night_from >= 0 && ns >= turn) turn = ns + 40000000, sleeper();
         if (next >= 0) {

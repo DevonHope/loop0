@@ -24,3 +24,4 @@ firmware/tests/test_greenpak
 *.vcd
 *.pem
 firmware/tests/whole_band
+firmware/tests/emu/build/

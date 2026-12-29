@@ -1,0 +1,6 @@
+board:
+  name: loop0_emu
+  full_name: Loop0 band in QEMU
+  vendor: others
+  socs:
+  - name: an386

@@ -1,0 +1,12 @@
+description: The rig's pins
+compatible: "rig,gpio"
+include: [gpio-controller.yaml, base.yaml]
+properties:
+  bank:
+    type: int
+    required: true
+  "#gpio-cells":
+    const: 2
+gpio-cells:
+  - pin
+  - flags

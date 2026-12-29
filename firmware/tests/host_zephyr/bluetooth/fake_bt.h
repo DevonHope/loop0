@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 #define ARG_UNUSED(x) (void)(x)
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 #define BUILD_ASSERT(c, m) _Static_assert(c, m)
 #define CONFIG_BT_ATT_TX_COUNT 14

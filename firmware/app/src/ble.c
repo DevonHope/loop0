@@ -108,6 +108,18 @@ static const struct bt_data ad[] = {BT_DATA_BYTES(BT_DATA_FLAGS, BT_LE_AD_GENERA
                                     BT_DATA_BYTES(BT_DATA_UUID16_SOME, BT_UUID_16_ENCODE(BT_UUID_HRS_VAL))};
 static const struct bt_data sd[] = {
     BT_DATA(BT_DATA_NAME_COMPLETE, CONFIG_BT_DEVICE_NAME, sizeof(CONFIG_BT_DEVICE_NAME) - 1)};
+/* Starts in a row that the band made by itself, kept in a register that no reset clears (Apollo4 Plus registers, MCUCTRL SCRATCH1); a
+ * flat battery does. The lowest byte for the radio, the next for the motion sensor's thread */
+enum { RADIO, MOTION };
+#define TRIES 0x4C500000u
+static uint32_t tries(int who) {
+    uint32_t v = MCUCTRL->SCRATCH1;
+    return (v & 0xFFFF0000u) == TRIES ? v >> 8 * who & 0xFF : 0;
+}
+static void tries_set(int who, uint32_t n) {
+    uint32_t other = tries(!who) << 8 * !who, mine = MIN(n, 0xFF) << 8 * who;
+    MCUCTRL->SCRATCH1 = other | mine ? TRIES | other | mine : 0;
+}
 static void adv(struct k_work *w) {
     ARG_UNUSED(w);
     int e = bt_le_adv_start(BT_LE_ADV_PARAM(BT_LE_ADV_OPT_CONN, 1600, 1920, NULL), ad, ARRAY_SIZE(ad), sd,
@@ -117,7 +129,7 @@ static void adv(struct k_work *w) {
         k_work_schedule(&adv_work, K_SECONDS(2));
     } else {
         atomic_set(&lost, 0);
-        MCUCTRL->SCRATCH1 = 0; /* it works: the next trouble is a new one */
+        tries_set(RADIO, 0); /* it works: the next trouble is a new one */
     }
 } /* about once a second */
 /* There is one link. Somebody who connects and never encrypts would keep the owner's phone away for ever, so he is sent off.
@@ -234,21 +246,23 @@ bool ble_forget(void) {
     k_work_reschedule(&late_work, K_SECONDS(NEW_S)); /* whoever is connected right now is a new phone from here on */
     return bt_unpair(BT_ID_DEFAULT, NULL) == 0;
 }
-/* A band that no phone can find for 30 s starts again, because the radio is only set up at the start. If that does not help it waits
- * longer each time: every start costs the clock, and the minutes until a phone sets it again have no date. The number of tries is kept
- * in a register that no reset clears (Apollo4 Plus registers, MCUCTRL SCRATCH1); a flat battery does. */
-#define TRIES 0x4C500000u /* SCRATCH1 */
-#define HUNG 0x4C510000u  /* SCRATCH0: starts in a row in which the radio never answered */
-static void revive(void) {
+#define HUNG 0x4C510000u /* SCRATCH0: starts in a row in which the radio never answered */
+/* A band that no phone can find for 30 s starts again, because the radio is only set up at the start. So does one whose motion sensor's
+ * thread hangs for 30 s: nothing else brings it back. If that does not help it waits longer each time: every start costs the clock, and
+ * the minutes until a phone sets it again have no date. */
+static void revive(int who, bool bad) {
     static const uint32_t wait_s[] = {30, 10 * 60, 3600, 6 * 3600, 24 * 3600};
-    static uint32_t since;
-    uint32_t now = k_uptime_get_32(), n = MCUCTRL->SCRATCH1;
-    n = (n & 0xFFFF0000u) == TRIES ? n & 0xFFFF : 0;
-    n = n < ARRAY_SIZE(wait_s) ? n : ARRAY_SIZE(wait_s) - 1;
-    if (!atomic_get(&lost)) {
-        since = now;
+    static uint32_t since[2], good[2];
+    uint32_t now = k_uptime_get_32(), n = MIN(tries(who), ARRAY_SIZE(wait_s) - 1);
+    if (!bad) {
+        since[who] = now;
+        if (who == MOTION && now - good[who] > 10 * 60000 && n) { /* well for ten minutes: the next trouble is a new one */
+            tries_set(who, 0);
+        }
+        return;
     }
-    if (now - since < wait_s[n] * 1000) {
+    good[who] = now;
+    if (now - since[who] < wait_s[n] * 1000) {
         return;
     }
     /* Not while something would be lost: a reading, an alarm that is set, or data half erased, which would come back. For a day at
@@ -256,11 +270,11 @@ static void revive(void) {
     const lp0_raw_t *r = dev->raw;
     bool busy = (dev->safety && dev->safety->ecg_phase) || dev->spo2_on || dev->alarm_on || dev->alarm_at || lp0_alarms_next(dev) || (dev->log && dev->log->wipe) ||
                 (r && (r->state == LP0_RAW_SCANNING || r->state == LP0_RAW_ERASING)) || power_quiet(now);
-    if (busy && !update_trial() && now - since < wait_s[n] * 1000 + 24 * 3600000u) {
+    if (busy && !update_trial() && now - since[who] < wait_s[n] * 1000 + 24 * 3600000u) {
         return;
     }
-    LOG_ERR("no phone can find the band: starting again, try %u", (unsigned)n + 1);
-    MCUCTRL->SCRATCH1 = TRIES | (n + 1);
+    LOG_ERR("%s: starting again, try %u", who == RADIO ? "no phone can find the band" : "the motion thread hangs", (unsigned)n + 1);
+    tries_set(who, n + 1);
     MCUCTRL->SCRATCH0 = 0;
     if (dev->raw) {
         lp0_raw_flush(dev->raw);
@@ -270,7 +284,8 @@ static void revive(void) {
 }
 void ble_tick(void) {
     hang_up();
-    revive();
+    revive(RADIO, atomic_get(&lost));
+    revive(MOTION, imu_hung());
 }
 /* The standard heart rate service, for other apps and sports watches: paired phones only, CONFIG_BT_HRS_DEFAULT_PERM_RW_ENCRYPT */
 void ble_standard(uint16_t bpm, uint8_t bat) {

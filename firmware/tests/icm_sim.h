@@ -78,7 +78,10 @@ static int w(void *c, uint8_t reg, const uint8_t *b, uint32_t n) {
         return 0;
     }
     if (reg == REG_MISC2 && (b[0] & 2)) {
+        int f = fail_after, t = slept_us; /* the wires and the clock know nothing of it */
+        bool k = struck;
         chip_reset();
+        fail_after = f, slept_us = t, struck = k;
         return 0;
     }
     for (uint32_t i = 0; i < n; i++)

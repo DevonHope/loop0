@@ -81,7 +81,7 @@ static const struct gpio_dt_spec trig = GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), a
 static const struct spi_config cfg = {
     .frequency = 4000000,
     .operation = SPI_OP_MODE_MASTER | SPI_WORD_SET(8) | SPI_TRANSFER_MSB,
-    .cs = {.gpio = GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), afe_cs_gpios), .delay = 1},
+    .cs = {.gpio = GPIO_DT_SPEC_GET(DT_PATH(zephyr_user), afe_cs_gpios), .delay = 1, .cs_is_gpio = true}, /* without the last one Zephyr never selects the chip */
 };
 static int xfer(void *ctx, const uint8_t *tx, uint8_t *rx, size_t n) {
     ARG_UNUSED(ctx);

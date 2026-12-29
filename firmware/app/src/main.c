@@ -18,7 +18,7 @@ LOG_MODULE_REGISTER(loop0, LOG_LEVEL_INF);
 static const struct device *const temp = DEV(skin_temp), *const gauge = DEV(gauge),
                                   *const hapt = DEV(haptic), *const light = DEV(light),
                                   *const nor = DEV(log_flash);
-static bool searching; /* for the end of the log: over 11 s if the memory is full of rubbish, and the watchdog allows 4 */
+static bool searching; /* for the end of the log: 11 s and more if the memory is full of rubbish, and the watchdog allows 4 */
 static int f_read(uint32_t a, void *b, size_t n) {
     static uint16_t count;
     if (searching && !(++count & 1023)) {
@@ -34,17 +34,19 @@ static int f_erase(uint32_t a) {
     return flash_erase(nor, a, 4096);
 }
 /* Zephyr leaves the motor and the light driver awake after its start: 0.5 mA (DRV2605L p.7) and 0.25 mA (LP5562 p.5), more than
- * the rest of the band. Asleep they take 4 and 2 uA and keep their settings (p.21, p.23). True = it is in the state asked for */
-static bool awake(const struct device *d, bool on) {
-    int e = device_is_ready(d) ? pm_device_action_run(d, on ? PM_DEVICE_ACTION_RESUME : PM_DEVICE_ACTION_SUSPEND) : -ENODEV;
-    return !e || e == -EALREADY;
-}
+ * the rest of the band. Asleep they take 4 and 2 uA and keep their settings (p.21, p.23). So they sleep whenever they can, parts.c */
 static bool motor_on;
 static void motor_rest(void) { /* once a second. Asleep it would stop at once, so wait until it has played to the end (GO, p.22) */
     static const struct i2c_dt_spec bus = I2C_DT_SPEC_GET(DT_ALIAS(haptic));
+    if (!motor_on || !part_ok(PART_MOTOR)) {
+        return;
+    }
+    int64_t t = k_uptime_get();
     uint8_t go;
-    if (motor_on && !i2c_reg_read_byte_dt(&bus, 0x0C, &go) && !(go & 1)) {
-        motor_on = !awake(hapt, false);
+    int e = i2c_reg_read_byte_dt(&bus, 0x0C, &go);
+    parts_asked(t);
+    if (!e && !(go & 1)) {
+        motor_on = !part_awake(PART_MOTOR, false);
     }
 }
 static const lp0_flash_t flash = {f_read, f_write, f_erase, 8u << 20, 4096};
@@ -74,23 +76,25 @@ static uint8_t bar_now[4], bar_app[4], bar_mode;
 static uint32_t bar_t0, bar_app_until, bar_show_until, bar_ready_until, bar_low_at;
 static bool bar_app_on, bar_show_on, bar_ready_on;
 static void bar_put(const uint8_t v[4]) {
-    if (!device_is_ready(light) || !memcmp(v, bar_now, 4)) {
+    if (!part_ok(PART_LIGHTS) || !memcmp(v, bar_now, 4)) {
         return;
     }
     static const uint8_t dark[4];
     bool on = memcmp(v, dark, 4);
-    if (on && !awake(light, true)) {
+    if (on && !part_awake(PART_LIGHTS, true)) {
         return; /* tried again in 40 ms */
     }
     static const uint8_t ch[4] = {2, 1, 0, 3}; /* the driver counts blue, green, red, white; our lights sit on R, G, B, W */
     int e = 0;
-    for (int i = 0; i < 4; i++) {
-        e |= led_set_brightness(light, ch[i], v[i]);
+    for (int i = 0; i < 4 && !e; i++) {
+        int64_t t = k_uptime_get();
+        e = led_set_brightness(light, ch[i], v[i]);
+        parts_asked(t);
     }
     if (e) {
         return; /* a light may still be on. Again in 40 ms */
     }
-    if (!on && !awake(light, false)) {
+    if (!on && !part_awake(PART_LIGHTS, false)) {
         return;
     }
     memcpy(bar_now, v, 4);
@@ -139,7 +143,7 @@ static void bar_tick(uint32_t now, uint8_t pct) {
     bar_put(v);
 }
 static int do_light(lp0_dev_t *d, const uint8_t level[4], uint16_t ms) {
-    if (!device_is_ready(light)) {
+    if (!part_ok(PART_LIGHTS)) {
         return -1;
     }
     for (int i = 0; i < 4; i++) {
@@ -150,7 +154,7 @@ static int do_light(lp0_dev_t *d, const uint8_t level[4], uint16_t ms) {
     return 0;
 }
 static int do_battery(lp0_dev_t *d) {
-    if (!device_is_ready(light)) {
+    if (!part_ok(PART_LIGHTS)) {
         return -1;
     }
     bar_show_on = true;
@@ -162,7 +166,7 @@ static int do_contact(lp0_dev_t *d) {
     return afe_contact();
 }
 static int do_haptic(lp0_dev_t *d, uint8_t effect) {
-    if (!device_is_ready(hapt) || power_quiet(d->now_ms)) { /* an alarm tries again 2 s later */
+    if (power_quiet(d->now_ms) || !part_start(PART_MOTOR)) { /* an alarm tries again 2 s later */
         return -1;
     }
     static struct drv2605_rom_data rom;
@@ -170,10 +174,14 @@ static int do_haptic(lp0_dev_t *d, uint8_t effect) {
         .trigger = DRV2605_MODE_INTERNAL_TRIGGER, .library = DRV2605_LIBRARY_LRA, .seq_regs = {effect, 0}};
     union drv2605_config_data c = {.rom_data = &rom};
     motor_on = true;
-    if (!awake(hapt, true)) {
+    if (!part_awake(PART_MOTOR, true)) {
         return -1;
     }
-    return drv2605_haptic_config(hapt, DRV2605_HAPTICS_SOURCE_ROM, &c) || haptics_start_output(hapt) ? -1 : 0;
+    int64_t t = k_uptime_get();
+    int e = drv2605_haptic_config(hapt, DRV2605_HAPTICS_SOURCE_ROM, &c);
+    e = e ? e : haptics_start_output(hapt);
+    parts_asked(t);
+    return e ? -1 : 0;
 }
 /* The pulse light and its supply, on or resting. After a fault it stays off until light_retry has started the sensor anew. */
 static void light_set(bool on, uint32_t now) {
@@ -196,30 +204,13 @@ static void light_set(bool on, uint32_t now) {
     }
     safety.led_on = on;
 }
-/* The sensor did not answer, or fell silent: one bad moment on the wires, or a chip that started again by itself. Set it up from
- * the beginning after 10 s, after a minute, after 10, then every hour. Until it works the LED supply is on for a blink of 0.6 s only. */
+/* A sensor did not answer, or fell silent: one bad moment on the wires, or a chip that started again by itself. Set it up from the beginning, see retry().
+ * Until the light sensor works its LED supply is on for a blink of 0.6 s only */
 static void light_retry(uint32_t now) {
-    static const uint32_t wait[] = {10000, 60000, 600000, 3600000};
-    static uint32_t at;
-    static uint8_t n;
-    static bool was;
-    bool bad = safety.fault || !afe_ok;
-    if (!bad || !was) {
-        if (!bad && was) {
-            at = now; /* works again. A sensor that falls silent every few seconds must not start over with 10 s each time */
-        } else if (!bad && now - at > 600000) {
-            n = 0;
-        } else if (bad) {
-            at = now;
-        }
-        was = bad;
+    static retry_t r;
+    if (!retry(&r, safety.fault || !afe_ok, safety.charging, now)) { /* on the pack the supply is cut from outside */
         return;
     }
-    if (now - at < wait[n] || safety.charging) { /* on the pack the supply is cut from outside */
-        return;
-    }
-    at = now;
-    n += n < 3;
     power_leds(true);
     k_msleep(5);
     afe_ok = afe_init() == 0;
@@ -320,8 +311,7 @@ int main(void) {
     bool log_ok = log_open();
     raw = raw_init();
     dog_feed();
-    motor_on = !awake(hapt, false);
-    awake(light, false);
+    parts_init();
     power_leds(true); /* the front end wants its LED supply present; its own LED drivers are still off */
     k_msleep(5);
     afe_ok = afe_init() == 0;
@@ -397,6 +387,7 @@ int main(void) {
             LOG_ERR("front end stopped, LEDs off");
         }
         light_retry(now);
+        parts_tick(now, power_quiet(now) || safety.ecg_phase);
         static bool charge_bad;
         /* a sensor that is stuck still answers. A real one flickers in its last digit: 10 minutes without that, and the cell gets the warm current */
         static int16_t temp_was;
@@ -480,6 +471,10 @@ int main(void) {
             LOG_ERR("motion sensor stopped");
         }
         bool imu_bad = !still_there && k_uptime_get() > LP0_IMU_START_MS;
+        static retry_t imu_r;
+        if (retry(&imu_r, imu_bad, false, now)) {
+            imu_again();
+        }
         light_set(lp0_worn_tick(&worn, now, g, safety.led_on && !safety.charging && ppg.conf > 0.45f,
                                 safety.charging || safety.ecg_phase || band.spo2_on || (band.stream & ~LP0_STREAM_MOTION)), now);
         if (safety.charging) {
@@ -573,19 +568,23 @@ int main(void) {
         if (tick % (10 * LP0_PPG_HZ) == 1) {
             struct sensor_value t;
             union fuel_gauge_prop_val p;
-            if (device_is_ready(temp) && !sensor_sample_fetch(temp) &&
+            int64_t asked = k_uptime_get();
+            if (part_ok(PART_TEMP) && !sensor_sample_fetch(temp) &&
                 !sensor_channel_get(temp, SENSOR_CHAN_AMBIENT_TEMP, &t)) {
                 v.temp_c100 = (int16_t)(sensor_value_to_double(&t) * 100);
                 temp_at = now;
                 temp_ok = true;
             }
-            if (device_is_ready(gauge) &&
+            parts_asked(asked);
+            asked = k_uptime_get();
+            if (part_ok(PART_GAUGE) &&
                 !fuel_gauge_get_prop(gauge, FUEL_GAUGE_RELATIVE_STATE_OF_CHARGE_PCT, &p)) {
                 v.battery_pct = p.relative_state_of_charge_pct;
                 gauge_at = now;
             } else if (now - gauge_at > 30000) {
                 v.battery_pct = 0; /* not known */
             }
+            parts_asked(asked);
         }
         if (!safety.led_on || got == -ERANGE) { /* resting, broken or blinded: the phone and the log still need the time, battery and flags */
             ppg.conf = 0;
@@ -600,7 +599,7 @@ int main(void) {
             v.confidence = (uint8_t)(ppg.conf * 100);
             v.flags = (safety.charging ? LP0_FLAG_CHARGING : 0) | (v.hr_x10 ? LP0_FLAG_WORN : 0) |
                       (moving ? LP0_FLAG_MOVING : 0) | (afe_simulated() ? LP0_FLAG_SIMULATED : 0) |
-                      (safety.fault || !afe_ok || imu_bad ? LP0_FLAG_SENSOR_FAULT : 0) | (stuck ? LP0_FLAG_NOT_CHARGING : 0) |
+                      (safety.fault || !afe_ok || imu_bad || (!v.hr_x10 && parts_guard_bad(now)) ? LP0_FLAG_SENSOR_FAULT : 0) | (stuck ? LP0_FLAG_NOT_CHARGING : 0) |
                       (rest.asleep && !safety.charging ? LP0_FLAG_ASLEEP : 0);
             band.info.flags = v.flags;
             band.info.battery_pct = v.battery_pct;
@@ -638,6 +637,10 @@ int main(void) {
             } else {
                 steps0 = motion.steps; /* else they count in the next minute */
             }
+        }
+        static retry_t raw_r;
+        if (retry(&raw_r, !raw || raw->state == LP0_RAW_DEAD, !may_write || safety.ecg_phase, now)) {
+            band.raw = raw = raw_init();
         }
         static bool flush_due; /* put on the pack: save what is left, after its quiet start */
         flush_due = safety.charging && (flush_due || !charging_was);

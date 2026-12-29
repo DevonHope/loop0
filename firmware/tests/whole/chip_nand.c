@@ -33,4 +33,6 @@ void nand_load(const char *file) {
     fclose(f);
     nd_power();
 }
+bool nand_off(void) { return nd.off; }
+void nand_cut(int n) { nd.cut = n - 1; }
 void nand_status(char *s, size_t n) { snprintf(s, n, "nand_broke=%d nand_programs=%d", nd.broke, nd.programs); if (nd.broke) fprintf(stderr, "raw memory model: %s\n", nd.why); }

@@ -41,7 +41,7 @@ int device_init(const struct device *d);
 #define DT_REG_ADDR(x) 0x10010000u
 #define DT_REG_SIZE(x) 0x50000u
 struct gpio_dt_spec { int pin; };
-enum { P_led_en_gpios, P_wdt_kick_gpios, P_chg_pg_gpios, P_chg_lp_gpios, P_afe_cs_gpios, P_afe_trig_gpios, P_nand_cs_gpios, P_COUNT };
+enum { P_led_en_gpios, P_wdt_kick_gpios, P_chg_pg_gpios, P_chg_lp_gpios, P_afe_cs_gpios, P_afe_trig_gpios, P_nand_cs_gpios, P_supervisor_irq_gpios, P_COUNT };
 #define DT_PATH(x) 0
 #define GPIO_DT_SPEC_GET(n, p) {P_##p}
 enum { GPIO_INPUT, GPIO_OUTPUT_INACTIVE };
@@ -50,7 +50,7 @@ int gpio_pin_configure_dt(const struct gpio_dt_spec *p, int f);
 int gpio_pin_set_dt(const struct gpio_dt_spec *p, int v); /* 1 = active, whatever the wire does */
 int gpio_pin_get_dt(const struct gpio_dt_spec *p);
 int gpio_pin_toggle_dt(const struct gpio_dt_spec *p);
-struct spi_config { uint32_t frequency, operation; struct { struct gpio_dt_spec gpio; int delay; } cs; };
+struct spi_config { uint32_t frequency, operation; struct { struct gpio_dt_spec gpio; int delay; bool cs_is_gpio; } cs; };
 struct spi_buf { void *buf; size_t len; };
 struct spi_buf_set { const struct spi_buf *buffers; size_t count; };
 enum { SPI_OP_MODE_MASTER, SPI_TRANSFER_MSB = 0 };
@@ -65,6 +65,7 @@ int i2c_recover_bus(const struct device *d);
 struct i2c_dt_spec { const struct device *dev; };
 #define I2C_DT_SPEC_GET(n) {&devs[n]}
 int i2c_reg_read_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t *v);
+int i2c_reg_write_byte_dt(const struct i2c_dt_spec *b, uint8_t reg, uint8_t v);
 int i2c_reg_read_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t *v);
 int i2c_reg_write_byte(const struct device *d, uint16_t a, uint8_t reg, uint8_t v);
 /* time, threads, locks */
@@ -102,7 +103,7 @@ struct k_work_delayable { void (*fn)(struct k_work *); };
 void k_work_init_delayable(struct k_work_delayable *w, void (*fn)(struct k_work *));
 int k_work_schedule(struct k_work_delayable *w, k_timeout_t t);
 int k_work_reschedule(struct k_work_delayable *w, k_timeout_t t);
-typedef long atomic_t;
+typedef long atomic_t; typedef long atomic_val_t;
 static inline long atomic_get(atomic_t *a) { return *a; }
 static inline long atomic_set(atomic_t *a, long v) { long o = *a; return *a = v, o; }
 static inline long atomic_inc(atomic_t *a) { return (*a)++; }
@@ -239,5 +240,10 @@ int nand_spi(const struct spi_buf_set *t, const struct spi_buf_set *r);
 void nand_save(const char *file), nand_load(const char *file);
 void nand_status(char *s, size_t n);
 void imu_power(bool on);
+void imu_fault(int how);
+int imu_sample(float g[3]);
 int imu_driver(void); /* what its driver does at its start: 5 s */
 bool imu_tapped(int times); /* true = the chip reports it */
+#include "gpak.h" /* the GreenPAK, chip_gpak.c */
+void nand_cut(int n);
+bool nand_off(void);
