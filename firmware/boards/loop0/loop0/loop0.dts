@@ -88,6 +88,7 @@
 			reg = <0>;
 			spi-max-frequency = <DT_FREQ_M(8)>;
 			int-gpios = <&gpio64_95 2 GPIO_ACTIVE_HIGH>;
+			zephyr,deferred-init; /* takes 5 s, the watchdog allows 4: started by app/src/imu.c, in its own thread */
 			accel-pwr-mode = <ICM45686_DT_ACCEL_LP>;
 			accel-fs = <ICM45686_DT_ACCEL_FS_8>;
 			accel-odr = <ICM45686_DT_ACCEL_ODR_100>;
@@ -149,17 +150,20 @@
 
 		gauge: max17048@36 {
 			compatible = "maxim,max17048";
+			zephyr,deferred-init; /* this and the next three: app/src/parts.c. If a part holds the wires, all four together take 3.5 s */
 			reg = <0x36>;
 			status = "okay";
 		};
 
 		skin_temp: as6221@48 {
 			compatible = "ams,as6221";
+			zephyr,deferred-init;
 			reg = <0x48>;
 		};
 
 		haptic: drv2605@5a {
 			compatible = "ti,drv2605";
+			zephyr,deferred-init;
 			reg = <0x5a>;
 			en-gpios = <&gpio64_95 4 GPIO_ACTIVE_HIGH>;
 			actuator-mode = "LRA";
@@ -169,6 +173,7 @@
 
 		light: lp5562@30 {
 			compatible = "ti,lp5562";
+			zephyr,deferred-init;
 			reg = <0x30>;
 			red-output-current = <20>;
 			green-output-current = <20>;

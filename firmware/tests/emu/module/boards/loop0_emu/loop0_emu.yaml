@@ -1,0 +1,6 @@
+identifier: loop0_emu
+name: Loop0 band in QEMU
+type: mcu
+arch: arm
+toolchain:
+  - zephyr

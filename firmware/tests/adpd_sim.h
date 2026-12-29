@@ -13,9 +13,11 @@ typedef struct {
     long round;
     double lf, hf;        /* real clock speeds of this part */
     double stamp;
+    int self_resets; /* it started again without being told */
     double ma_slot[3][3], red, ir, ac_red, ac_ir; /* green, red, infrared mA seen in each slot; answer of the skin */
     double light, uv, freq, dc, seen_led, zero_at, green[3], other, all_led;
     bool touched[2];
+    int reset_in; /* after so many transfers it starts again by itself, once */
     int fail_in; /* the transfer after so many fails, once */
     int bus_dead, stuck, no_pulse, resets, bad_frames, late_writes;
     uint32_t sig[12][2];
@@ -103,7 +105,12 @@ static void advance(double dt) {
     double end = c.t + dt;
     while (c.next <= end) {
         c.t = c.next;
-        CHECK((c.r[0x0F] & 6) == 6, "the 1 MHz clock must be on");
+        bool clock = (c.r[0x0F] & 6) == 6; /* without it no measurement. Only a chip that has started again by itself may be found like this */
+        CHECK(clock || c.self_resets, "the 1 MHz clock must be on");
+        if (!clock) {
+            c.next = 1e9;
+            break;
+        }
         for (int s = 0; s <= (c.r[0x10] >> 8 & 15); s++)
             slot(s);
         c.round++;
@@ -113,6 +120,10 @@ static void advance(double dt) {
 }
 static int xfer(void *x, const uint8_t *tx, uint8_t *rx, size_t n) {
     (void)x;
+    if (c.reset_in && !--c.reset_in) {
+        power_up();
+        c.self_resets++;
+    }
     if (c.bus_dead || (c.fail_in && !--c.fail_in))
         return -1;
     advance(n * 8 / 4e6);
@@ -162,8 +173,8 @@ static int xfer(void *x, const uint8_t *tx, uint8_t *rx, size_t n) {
     return 0;
 }
 static void trigger(void) { /* a high pulse on GPIO2 */
-    if (!c.no_pulse && c.r[0x0C] & 0x8000 && (c.r[0x22] >> 6 & 7) == 1 && (c.r[0x26] >> 4 & 3) == 2 && c.r[0x0B] & 0x400) {
-        uint32_t k = (uint32_t)((c.t - c.stamp) * c.lf);
+    if (!c.no_pulse && c.r[0x0C] & 0x8000 && (c.r[0x22] >> 6 & 7) == 1 && (c.r[0x26] >> 4 & 3) == 2 && c.r[0x0B] & 0x400 && (c.r[0x0F] & 6) == 6) {
+        uint32_t k = (uint32_t)(uint64_t)((c.t - c.stamp) * c.lf); /* the counter turns over after 72 minutes */
         c.stamp = c.t;
         c.r[0x11] = k, c.r[0x12] = k >> 16, c.r[0x0C] &= 0x7FFF;
     }

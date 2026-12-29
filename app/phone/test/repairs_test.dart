@@ -429,6 +429,32 @@ void main() {
       await first;
       expect(m.oxygenStep, OxygenStep.measuring);
     });
+    test('the link breaks again while the app connects: at every request, it still comes back', () async {
+      // it did not after the alarms: the app waited until somebody opened it again
+      final r = FakeBand(noon)..live(3);
+      final m = await model(r, retry: const Duration(milliseconds: 5));
+      await pair(m, r);
+      await m.setAlarms(const [Alarm(7 * 60)]);
+      m.setLive(true);
+      final all = <int>[];
+      r.onCommand = all.add;
+      r.lose();
+      await until(() => m.link == LinkState.connected && m.alarmOnBand && m.syncing == null);
+      await ms(30);
+      final n = all.length;
+      expect(all, contains(Cmd.alarms));
+      for (var at = 0; at < n; at++) {
+        var k = 0;
+        r.onCommand = (_) {
+          if (k++ == at) r.lose();
+        };
+        r.lose();
+        await until(() => k > at, 5);
+        await ms(5);
+        await until(() => m.link == LinkState.connected && m.syncing == null, 5);
+      }
+    });
+
     test('the band lost during a reading', () async {
       final r = FakeBand(noon)..live(3), m = await model(r);
       await pair(m, r);

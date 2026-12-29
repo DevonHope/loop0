@@ -1,4 +1,31 @@
 #include "icm45686_tap.h"
+/* icm45686_init() of Zephyr 4.5.1 in its order. The gyroscope stays off after a reset, and the filter for low noise is not used */
+int lp0_motion_start(inv_imu_device_t *s) {
+    static const inv_imu_int_pin_config_t wire = {.int_polarity = INTX_CONFIG2_INTX_POLARITY_HIGH,
+                                                  .int_mode = INTX_CONFIG2_INTX_MODE_PULSE,
+                                                  .int_drive = INTX_CONFIG2_INTX_DRIVE_PP};
+    drive_config0_t pads;
+    memset(&pads, 0, sizeof pads);
+    pads.pads_spi_slew = DRIVE_CONFIG0_PADS_SPI_SLEW_TYP_10NS;
+    int e = icm456xx_write_reg(s, DRIVE_CONFIG0, 1, (uint8_t *)&pads);
+    icm456xx_sleep_us(s, 2);
+    e |= icm456xx_soft_reset(s);
+    uint8_t who = 0;
+    e |= icm456xx_get_who_am_i(s, &who);
+    if (e || who != INV_IMU_WHOAMI) {
+        return e ? e : -1;
+    }
+    e |= icm456xx_set_accel_mode(s, PWR_MGMT0_ACCEL_MODE_LP);
+    e |= icm456xx_set_accel_frequency(s, ACCEL_CONFIG0_ACCEL_ODR_100_HZ);
+    e |= icm456xx_set_accel_fsr(s, ACCEL_CONFIG0_ACCEL_UI_FS_SEL_8_G); /* as in loop0.dts: Zephyr's driver counts with it */
+    e |= icm456xx_set_pin_config_int(s, INV_IMU_INT1, &wire);
+    e |= icm456xx_edmp_disable(s);
+    if (e) {
+        return e;
+    }
+    icm456xx_sleep_us(s, 100000);
+    return icm456xx_edmp_init_apex(s);
+}
 /* The order is that of TDK's example edmp_apex.c. Taps need 400 Hz, four times what the pulse needs. One reading per
    sample instead of four, on the slow clock, is the chip's cheapest mode */
 int lp0_tap_start(inv_imu_device_t *s) {

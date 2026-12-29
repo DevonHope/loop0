@@ -1,0 +1,4 @@
+config BOARD_LOOP0_EMU
+	select HAS_PM
+	select PINCTRL
+	select FLASH_HAS_NO_EXPLICIT_ERASE

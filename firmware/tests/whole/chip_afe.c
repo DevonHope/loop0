@@ -43,7 +43,7 @@ void afe_fault(const char *what, double x) {
     if (what[0] == 'f')
         fail_reg = (int)x;
     else if (what[0] == 'r')
-        power_up(); /* it starts again by itself, with nothing set */
+        power_up(), c.self_resets++; /* it starts again by itself, with nothing set */
     else if (what[0] == 'c')
         c.lf = .97e6 * x; /* its clock drifts after the start */
 }

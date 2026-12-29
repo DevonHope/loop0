@@ -5,6 +5,8 @@
 ```bash
 cd firmware/tests && make                  # band: core, drivers, main loop, health code. Needs a C compiler
 python3 journey.py                         # there: the whole band, from pairing to a night of sleep
+make greenpak                              # there: the watchdog chip alone. ./test_greenpak watchdog.vcd writes its curves
+python3 emu/check.py                       # there: the real program on an emulated ARM, 20 minutes. Needs the Zephyr workspace, see below
 cd firmware/charger && make test           # charger pack
 python3 protocol/generate.py --check       # the protocol files match protocol.json. Needs dart, which comes with Flutter
 cd sdk/python && for t in test_*.py; do python3 $t; done    # after firmware/tests. test_scores.py and test_naps.py need Node.js
@@ -27,7 +29,7 @@ Zephyr 4.5.1 with SDK 1.0.1. From a Zephyr workspace:
 west build -b loop0 <this repo>/firmware/app -- -DBOARD_ROOT=<this repo>/firmware
 ```
 
-It compiles: 174 KB of flash, 137 KB of RAM. It has never run on a board. Useful options, after the `--`:
+It compiles: 176 KB of flash, 137 KB of RAM. It has never run on a board. Useful options, after the `--`:
 
 | | |
 |---|---|

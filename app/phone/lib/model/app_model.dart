@@ -406,6 +406,7 @@ class AppModel extends ChangeNotifier {
       await before;
       if (b != null) await _quiet(() => b.close().timeout(const Duration(seconds: 5)));
     }();
+    _trying = null; // the attempt that made this link may still be sending the alarms: it is over, or start() would leave the work to it
     if (!_away) start();
   }
 

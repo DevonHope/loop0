@@ -12,7 +12,7 @@
 
 <p align="center">
   <a href="https://certification.oshwa.org/in000109.html"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/oshw-certification-mark-IN000109-white.svg"><img src="docs/images/oshw-certification-mark-IN000109.svg" alt="OSHW certification mark, UID IN000109" width="180"></picture></a>
-  <br><sub>Version E7B</sub>
+  <br><sub>Certificate for version E7B</sub>
 </p>
 
 <p align="center">
@@ -215,11 +215,11 @@ docs/               how it works, open items, comparison, build and test
 | Antenna | Simulated: about a quarter of the power leaves the worn band, 15 % when it is damp with sweat, about 8 % when it is very wet. To be tuned on a real one |
 | Firmware | Band and charger pack: tests pass on a PC against models of the chips, and both compile for their chips. Never run on one |
 | Phone app | Runs on a simulated iPhone, with the firmware on a computer, and on an Android emulator. Never tried with a band |
-| GreenPAK | Chip file and programmer written, tested in simulation. Not on a real chip |
+| GreenPAK | [Circuit, chip file and programmer](firmware/greenpak/README.md), tested in our simulation and in Renesas's own. Not on a real chip |
 | Charging | Drawn, checked and simulated. The skin gets warm: about 41 °C in a normal room. Coils to be tuned on real ones |
 | Pulse, HRV, sleep code | Tested with made-up signals. Sleep stages with recordings from another watch: 63 of 100 minutes right |
 | Update over Bluetooth | Written. Signed, and the old firmware comes back if the new one fails. Tested on a computer, not yet over a radio |
-| Whole band on a computer | All firmware files together, from pairing to an update: 28 stories and those of the app pass |
+| Whole band on a computer | All firmware files together, from pairing to an update: 48 stories and those of the app pass. The real program also runs on an emulated ARM processor, and the flash files in two models of the Ambiq chip, with every part failing in turn |
 | Static and radio noise | Calculated. The band is quiet, and the skin electrodes take a 15 kV spark. Open: a spark onto the USB contact of the charger, and mains hum in the ECG |
 | First band | Not built |
 

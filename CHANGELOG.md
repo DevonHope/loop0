@@ -1,5 +1,33 @@
 # What changed
 
+## Firmware 0.13.1, 29 December 2026
+
+**Do not flash anything older. Use this one.** Tested on a computer, not on a real band.
+
+| Before | Now | From |
+|---|---|---|
+| With 0.13.0 a real band would never finish starting. Setting up the motion chip takes 4.9 s, before the main program runs, and the watchdog restarts the band after 4 | The main program runs at once, and the motion chip is set up beside it. Motion, steps and taps begin about 6 s after the start | [aL0NEW0LF](https://github.com/aL0NEW0LF) (#18, #20) |
+| In every version so far, the light chip and the raw memory were never selected on their wires, because a setting for Zephyr was missing. **A real band would have had no pulse, HRV, oxygen, ECG or raw signals** | Both are selected | our own tests, the flash file in a model of the Ambiq chip |
+| A motion chip that reset itself, or fell silent for a while, gave no steps, sleep or double tap until the next start of the band | The band sets it up again after 10 s, a minute, 10 minutes, then every hour | [aL0NEW0LF](https://github.com/aL0NEW0LF) (idea and trial, #19) |
+| If the motion sensor's thread hung, nobody restarted the band | It restarts after 30 s. An alarm that is set rings first, a reading and an erasure end first. If that does not help it waits longer each time | [aL0NEW0LF](https://github.com/aL0NEW0LF) (idea and trial, #19) |
+| A small part that did not answer at the start (motor, lights, temperature, battery gauge) was lost until the next start. **Without the motor, an alarm was silent** | It is tried again after 10 s, a minute, 10 minutes, then every hour, and the motor before every buzz | our own tests |
+| A dip of the battery could reset the chips of the motor and the lights, and leave a weak buzz or no lights | Their settings are compared and put back | our own tests |
+| While a part held the shared I2C wires down, there was no pulse, and a phone could not get in | The band frees the wires. If that does not help, it leaves them alone and measures on | our own tests |
+| With the shared I2C wires held down at power-on, the main program came only half a second before the watchdog would have bitten. By then four chip drivers had waited in vain, one after the other | They start one by one, and the first that waits in vain stops the rest. The main program runs at once | our own tests |
+| The raw memory was tried once, at the start | It is tried again, like the other chips | our own tests |
+| App: if the link broke again just after it was back, while the app sent the alarms, the app stopped trying until somebody opened it again | It goes on trying, wherever the link breaks | a test on GitHub that failed now and then |
+| With a blank GreenPAK, or a broken wire to it, the light stayed off and nobody was told | The phone gets the sensor fault flag | our own tests |
+
+"Our own tests" are 14 new stories in which every chip breaks in every way, the whole program on an emulated ARM processor, and the flash file itself in a model of the Ambiq chip ([testing](docs/testing.md)). The missing setting escaped the older tests because their models answered without being selected. Now they do not.
+
+
+[aalhoqail07](https://github.com/aalhoqail07) corrected the time limits for pairing in [SECURITY.md](SECURITY.md) (#21).
+
+## GreenPAK: circuit, simulation and import file, 29 December 2026
+
+The watchdog chip has its own [page](firmware/greenpak/README.md): a drawing of the circuit inside it, a simulation that anybody can run (`make greenpak`) and look at as curves, and a list
+that Renesas's Go Configure can import. The chip file itself did not change. It was also simulated in Go Configure, and behaves the same there ([details](docs/greenpak.md#checked-in-renesass-own-software)).
+
 ## Firmware 0.13.0, app and kits, 29 December 2026
 
 New features from the community, and the repairs from a full audit of the firmware: core, sensors, storage, threads, radio and charger, each read line by line and attacked with faults.

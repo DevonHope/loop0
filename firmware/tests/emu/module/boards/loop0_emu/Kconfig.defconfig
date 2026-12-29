@@ -1,0 +1,6 @@
+if BOARD_LOOP0_EMU
+
+config BT_DRV_RX_STACK_SIZE
+	default 640
+
+endif

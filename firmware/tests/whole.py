@@ -9,7 +9,8 @@ class Whole:
     def __init__(self, folder, speed=20, loud=False):
         self.folder, self.speed, self.loud, self.q, self.waiting = folder, speed, loud, {}, {}
         self.on_frame = self.on_close = self.on_update = lambda *_: None
-        self.hr, self.battery, self.restarts, self.gone = [], [], [], 0
+        self.hr, self.battery, self.restarts, self.gone, self.known = [], [], [], 0, 0
+        self.asked, self.number = {}, 0   # questions to the world and their numbers
 
     async def __aenter__(self):
         Path(self.folder).mkdir(exist_ok=True)
@@ -42,10 +43,17 @@ class Whole:
                 elif k == 'R':
                     self.restarts.append(b.decode())
                     self.on_close()
-                elif self.waiting.get(k): self.waiting[k].pop(0).set_result(b)
+                elif k == 'T':
+                    n, _, r = b.decode().partition(' ')
+                    f = self.asked.pop(n, None)
+                    if f and not f.done(): f.set_result(r)
+                elif self.waiting.get(k):
+                    f = self.waiting[k].pop(0)
+                    if not f.done(): f.set_result(b)   # whoever asked may have given up
         except asyncio.IncompleteReadError:
             for w in self.waiting.values():
                 for f in w: f.done() or f.set_exception(RuntimeError('the band stopped'))
+            for f in self.asked.values(): f.done() or f.set_exception(RuntimeError('the band stopped'))
             self.on_close()
 
     def put(self, kind, b=b''):
@@ -58,7 +66,10 @@ class Whole:
         return await asyncio.wait_for(f, timeout)
 
     async def world(self, *a):
-        r = (await self.ask('t', ' '.join(map(str, a)).encode(), 'T')).decode()
+        self.number += 1; n = f'#{self.number}'
+        f = self.asked[n] = asyncio.get_running_loop().create_future()
+        self.put('t', ' '.join([n, *map(str, a)]).encode())
+        r = await asyncio.wait_for(f, 600)
         if r.startswith('unknown'): raise ValueError(r)
         return r
 

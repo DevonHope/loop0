@@ -17,6 +17,7 @@ static void power_up(void) { /* reset values, and the state Zephyr's driver leav
     memset(m, 0xA5, 0x500); /* the tap settings are random until the first init (page 131) */
     r[PWR_MGMT0] = PWR_MGMT0_ACCEL_MODE_LP;
     r[ACCEL_CONFIG0] = 0x29; /* 8 g, 100 Hz */
+    r[INT1_CONFIG2] = 0x01;  /* the wire: pulses, active high */
     r[DMP_EXT_SEN_ODR_CFG] = 0x01;
     m[IPREG_SYS2_REG_129] = 0x02;
     m[SMC_CONTROL_0] = 0x60;
@@ -24,6 +25,13 @@ static void power_up(void) { /* reset values, and the state Zephyr's driver leav
     pins = inits = slept_us = 0;
     fail_after = on_at = -1;
     hung = struck = false;
+}
+static void chip_reset(void) { /* off, and nothing set up: how it is after power on, and after a soft reset */
+    power_up();
+    r[PWR_MGMT0] = r[ACCEL_CONFIG0] = r[INT1_CONFIG2] = 0; /* 0 is 32 g, and a wire that is active low */
+    m[IPREG_SYS2_REG_129] = m[SMC_CONTROL_0] = 0;
+    r[WHO_AM_I] = INV_IMU_WHOAMI;
+    r[INT1_STATUS0] = 0x80; /* reset done */
 }
 static bool bus_dead(void) {
     if (fail_after == 0) {
@@ -67,6 +75,13 @@ static int w(void *c, uint8_t reg, const uint8_t *b, uint32_t n) {
     if (reg == IREG_DATA) {
         for (uint32_t i = 0; i < n; i++)
             mreg_put(b[i]);
+        return 0;
+    }
+    if (reg == REG_MISC2 && (b[0] & 2)) {
+        int f = fail_after, t = slept_us; /* the wires and the clock know nothing of it */
+        bool k = struck;
+        chip_reset();
+        fail_after = f, slept_us = t, struck = k;
         return 0;
     }
     for (uint32_t i = 0; i < n; i++)
@@ -118,7 +133,7 @@ static void event(uint8_t bit) { /* sets the status, and the wire if nothing mas
     r[INT_APEX_STATUS0] |= bit;
     if (!(r[INT_APEX_CONFIG0] & bit)) {
         r[INT1_STATUS1] |= 0x40;
-        pins += r[INT1_CONFIG1] == 0x40;
+        pins += r[INT1_CONFIG1] == 0x40 && (r[INT1_CONFIG2] & 7) == 0x01;
     }
 }
 static void tap(int n) {

@@ -1,0 +1,7 @@
+description: The rig's SPI bus
+compatible: "rig,spi"
+include: [spi-controller.yaml, pinctrl-device.yaml]
+properties:
+  iom:
+    type: int
+    required: true

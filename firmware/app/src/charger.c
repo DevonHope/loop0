@@ -40,11 +40,17 @@ int power_init(void) {
 static const struct device *const bus = DEVICE_DT_GET(DT_NODELABEL(i2c5));
 static int bq_write(void *arg, uint8_t reg, uint8_t val) {
     ARG_UNUSED(arg);
-    return i2c_reg_write_byte(bus, BQ_ADDR, reg, val);
+    int64_t t = k_uptime_get();
+    int e = parts_wires() ? i2c_reg_write_byte(bus, BQ_ADDR, reg, val) : -EIO;
+    parts_asked(t);
+    return e;
 }
 static int bq_read(void *arg, uint8_t reg, uint8_t *val) {
     ARG_UNUSED(arg);
-    return i2c_reg_read_byte(bus, BQ_ADDR, reg, val);
+    int64_t t = k_uptime_get();
+    int e = parts_wires() ? i2c_reg_read_byte(bus, BQ_ADDR, reg, val) : -EIO;
+    parts_asked(t);
+    return e;
 }
 static lp0_bq_t bq = {
     .write = bq_write, .read = bq_read, .ma = CONFIG_LOOP0_CHARGE_MA, .mv = CONFIG_LOOP0_CHARGE_MV};

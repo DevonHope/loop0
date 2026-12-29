@@ -22,7 +22,7 @@ board, so there is no loose cable.
 | ICM-45686 (U3) | Motion, 100 readings a second | SPI |
 | W25Q64JW (U6) | One record a minute, more than 200 days | SPI |
 | MT29F4G01 (U7) | Raw light, motion and ECG | SPI |
-| SLG46826 (U5) | Watchdog outside the processor: LEDs off, then reset | 4 lines |
+| SLG46826 (U5) | Watchdog outside the processor: LEDs off, then reset | 4 lines, I2C to check that it is programmed |
 | BQ21061 (U8), AP6683 (U15), MAX17048 (U11) | Charging, cell protection, cell level | I2C |
 | TPS62743 (U9), TPS22916 (U16) | 1.8 V, and a slow start for the radio supply | |
 | TPS7A02 (U17) | A quiet 1.8 V for the radio's clock | |

@@ -76,6 +76,16 @@ static int table(adpd4100_t *d, uint16_t base, const rv_t *t, size_t n) { /* wri
     }
     return 0;
 }
+static int held(adpd4100_t *d, const rv_t *t, size_t n) { /* only looks */
+    for (size_t i = 0; i < n; i++) {
+        uint16_t v;
+        if (adpd4100_read(d, t[i].reg, &v))
+            return ADPD4100_BUS;
+        if (v != t[i].val)
+            return ADPD4100_NOT_SET;
+    }
+    return 0;
+}
 #define TABLE(d, base, t) table(d, base, t, sizeof(t) / sizeof *(t))
 #define TRY(x)          \
     do {                \
@@ -153,7 +163,8 @@ int adpd4100_init(adpd4100_t *d) {
     TRY(TABLE(d, 0, common));
     d->led = led_code(6); /* about 10 mA */
     d->tone_led[0] = d->tone_led[1] = led_code(12);
-    return clocks(d);
+    TRY(clocks(d));
+    return held(d, common, sizeof common / sizeof *common); /* half a second later: did the chip start again meanwhile? */
 }
 static int go(adpd4100_t *d, bool on) {
     uint16_t slots = d->mode == ADPD4100_PPG_ECG || d->mode == ADPD4100_PPG_SPO2 ? 0x0200 : 0; /* three time slots, or one */

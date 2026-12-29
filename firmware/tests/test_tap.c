@@ -2,6 +2,7 @@
    real driver talks to it. It does NOT feel taps: the test says "the chip has seen a tap" and checks that a chip set
    up by us would report it, and that we read it right. How hard a tap must be, only a real band can tell. */
 #include "../drivers/icm45686_tap.h"
+#include "icm456xx/imu/inv_imu_edmp_defs.h"
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,5 +70,28 @@ int main(void) {
     tap(2);
     fail_after = 1;
     CHECK(lp0_tap_read(&d) < 0, "a dead bus while reading is no tap");
-    printf("tap: all passed, %d bus faults tried\n", calls);
+    /* a chip that has started again by itself: off, 32 g, the wire the wrong way round, rubbish in its memory */
+    chip_reset();
+    CHECK(lp0_motion_start(&d) == 0, "set up from the beginning");
+    CHECK((r[PWR_MGMT0] & 3) == PWR_MGMT0_ACCEL_MODE_LP && r[ACCEL_CONFIG0] == 0x29 && (r[INT1_CONFIG2] & 7) == 1, "on, 8 g, 100 Hz, pulses that are active high");
+    for (int k = 0; k < EDMP_ROM_DATA_SIZE; k++)
+        CHECK(m[EDMP_RAM_BASE + k] != 0xA5, "none of the rubbish is left: cleared, then the engine wrote its own values");
+    CHECK(lp0_tap_start(&d) == 0 && ready(), "and taps after it");
+    tap(2);
+    CHECK(pins == 1 && lp0_tap_read(&d) == 2, "it feels them again");
+    int more = 0;
+    for (int k = 0;; k += k < 60 ? 1 : 97) { /* a step of the long clearing now and then is enough */
+        chip_reset();
+        fail_after = k;
+        int e = lp0_motion_start(&d);
+        fail_after = -1;
+        if (!struck) {
+            CHECK(e == 0, "no fault, no error");
+            break;
+        }
+        CHECK(e != 0, "a dead bus is reported here too");
+        more++;
+    }
+    CHECK(more > 60, "many steps were broken once");
+    printf("tap: all passed, %d bus faults tried, %d of them while setting up from the beginning\n", calls + more, more);
 }

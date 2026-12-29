@@ -23,7 +23,7 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
    To measure on the first sensor board: C65, 4.7 µF 16 V, feeds the 5 V regulator U17, which wants at least 1 µF left at 5 V (its datasheet, p.21). A 4.7 µF 0402 of another maker with a published curve keeps 36 % there: 1.7 µF, about 1.15 µF at worst. Murata's curve for this part was not checked.
    **Scarce parts, stock at LCSC/JLCPCB on 26 Dec 2026:** U1 AMA4B2KP-KXR none, U2 ADPD4100BCBZR7 1, sensor plug J1 505070-2022 5, U5 SLG46826V 14, U12 DRV2605LYZFR 79, U7 NAND 102, U17 of the main board 190, U4 AS6221 200. The coil L2 (DFE18SAN1R0ME0L, 2,222) is at the end of its life, and the 22 µF CL21A226MAQNNNE of the charger is listed as obsolete, with 3.7 million left.
 5. **Run the LOOPØ driver on the ADPD4100 evaluation board.** The chip gives a clean pulse there with a green LED. No run of the driver in `firmware/drivers` on it is recorded yet, only on our own model of the chip.
-6. **Program the GreenPAK** ([greenpak.md](greenpak.md)) and run the sketch's test on it. The chip file is written and simulated, but was never on a real chip.
+6. **Program the GreenPAK** ([greenpak.md](greenpak.md)) and run the sketch's test on it. The chip file is written and simulated, in our simulator and in Renesas's, but was never on a real chip.
 7. **32 MHz crystal** Y1 must be a 6 pF type.
 8. **Radio filter of the charger.** L2, L3 and C32 to C35 keep the harmonics down. Leave none of them out.
 9. **ST25R3916B.** Ask ST to confirm pins 29 and 31 on ground in I2C mode.
@@ -55,12 +55,12 @@ No LOOPØ board has been built. The one bench test so far, the ADPD4100 on its e
 - Try the phone app with a real band. So far it has only talked to the firmware running on a computer, not over Bluetooth.
 - Run it on the chip. It compiles for the Apollo4 and the CH32V003, and has never run on either.
 - **Restart from the phone** has only run on a computer.
-- **A full memory at the start.** A minute log full of rubbish makes every start take 11 s or more. A new chip is blank and takes about 0.3 s. Measure the start on a board.
+- **A full memory at the start.** A minute log full of rubbish makes every start take 11 s or more. A new chip is blank and takes about 0.3 s. Setting up the motion chip takes about 6 s more, beside the rest. Measure the start on a board.
 - **From the audit of 0.13, not done yet:**
-  - Only the main loop is watched. If the radio's or the motion sensor's thread hangs alone, nobody restarts the band. A radio that no phone can find does restart it.
-  - A motion chip that resets itself is reported as a fault and works again after the next start of the band.
+  - If one of the radio's threads hangs while a phone is connected, nobody restarts the band. A radio that no phone can find does restart it, and so does a motion sensor's thread that hangs.
   - A very empty cell is first filled with 2.5 mA, the charger chip's own setting. Ask the maker of the cell what it wants.
   - How much memory each thread really needs: measure it on the first board.
+- **If the memory for the pairing cannot be written,** the band runs without Bluetooth. Found on the emulated ARM.
 - Deep sleep: the battery estimate depends on it, and it has never run on a chip.
 - **Phones and the radio:** measure on a real band whether iPhone and Android come back and encrypt within 30 seconds, how long an update takes, and whether the slow link returns after it. Try a hidden Bluetooth address.
 - **Update over Bluetooth** has only run on a computer. Try it on a board first: a power cut in the middle, and a firmware whose radio does not start.

@@ -20,6 +20,8 @@ node_modules/
 sdk/dart/pubspec.lock
 firmware/tests/test_ble
 firmware/tests/test_update
+firmware/tests/test_greenpak
+*.vcd
 *.pem
 firmware/tests/whole_band
 
@@ -28,3 +30,4 @@ firmware/tests/whole_band
 *-backups/
 fp-info-cache
 ~*.lck
+firmware/tests/emu/build/

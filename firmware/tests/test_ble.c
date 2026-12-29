@@ -56,6 +56,8 @@ static bool quiet, trial; static int flushed; static bool leds = true;
 bool power_quiet(uint32_t t) { (void)t; return quiet; }
 void power_leds(bool on) { leds = on; }
 bool update_trial(void) { return trial; }
+static bool thread_dead;
+bool imu_hung(void) { return thread_dead; }
 void dog_feed(void) {}
 static uint32_t next_ring;
 uint32_t lp0_alarms_next(const lp0_dev_t *d) { (void)d; return next_ring; }
@@ -195,6 +197,19 @@ static int64_t one_start(int how, int64_t hours, void (*world)(void)) {
     return kept->at < 0 ? 0 : (kept->at + 500) / 1000;
 }
 static bool about(int64_t s, int64_t want) { return s >= want && s <= want + 2; }
+static void w_hung(void) { thread_dead = now > 3600000; }
+static void w_hung_alarm(void) { thread_dead = now > 3600000; made.alarm_at = now < 7200000 ? 1 : 0; }
+static void w_setup(void) { thread_dead = now % 60000 < 6000; } /* setting the chip up takes 6 s */
+static void dead_thread(void) { /* the motion sensor's thread hangs, the radio is well */
+    static const int64_t wait[] = {30, 600, 3600, 6 * 3600, 24 * 3600, 24 * 3600};
+    kept->regs.SCRATCH1 = 0; CHECK(about(one_start(FINE, 2, w_hung_alarm), 7200), "an alarm rings first");
+    kept->regs.SCRATCH1 = 0; CHECK(!one_start(FINE, 5, w_setup), "a long start of the chip is no hang");
+    kept->regs.SCRATCH1 = 0xDEADBEEF;
+    for (int i = 0; i < 6; i++) { thread_dead = true; CHECK(about(one_start(FINE, 30, NULL), wait[i]), "it starts again, and waits longer each time, though the radio works"); CHECK(kept->flushed == 1 && kept->dark, "raw data saved and the light off first"); }
+    thread_dead = false; CHECK(!one_start(FINE, 1, NULL) && !kept->regs.SCRATCH1, "well for ten minutes ends the count"); CHECK(about(one_start(FINE, 30, w_hung), 3630), "and the next trouble starts at 30 s");
+    kept->regs.SCRATCH1 = 0x4C500200u; CHECK(about(one_start(SILENT, 1, NULL), 30) && kept->regs.SCRATCH1 == 0x4C500201u, "one count does not touch the other");
+    thread_dead = false; kept->regs.SCRATCH1 = 0;
+}
 static void dead_radio(void) {
     static const int64_t wait[] = {30, 600, 3600, 6 * 3600, 24 * 3600, 24 * 3600, 24 * 3600};
     for (int how = NO_START; how <= NO_ADVERTISING; how++) {
@@ -255,7 +270,7 @@ static void good_memory(void) {
     slots = 1; CHECK(ble_init(&d, &lock) == 0 && !erases && slots == 1, "good memory is never erased");
 }
 int main(int argc, char **argv) {
-    static const struct { const char *name; void (*f)(void); } all[] = {{"base", base}, {"stranger", stranger}, {"open_link", open_link}, {"small", small}, {"dead_radio", dead_radio}, {"hanging_radio", hanging_radio}, {"not_now", not_now}, {"bad_memory", bad_memory}, {"broken_memory", broken_memory}, {"good_memory", good_memory}};
+    static const struct { const char *name; void (*f)(void); } all[] = {{"base", base}, {"stranger", stranger}, {"open_link", open_link}, {"small", small}, {"dead_radio", dead_radio}, {"dead_thread", dead_thread}, {"hanging_radio", hanging_radio}, {"not_now", not_now}, {"bad_memory", bad_memory}, {"broken_memory", broken_memory}, {"good_memory", good_memory}};
     kept = mmap(NULL, sizeof *kept, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0); MCUCTRL = &kept->regs;
     int *sum = mmap(NULL, sizeof *sum, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0), bad = 0;
     for (size_t i = 0; i < ARRAY_SIZE(all); i++) { /* each in a program of its own: ble.c starts fresh */

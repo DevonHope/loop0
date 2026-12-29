@@ -1,4 +1,4 @@
-.PHONY: all test sim afe nand tap charge app ble update health whole dsp
+.PHONY: all greenpak test sim afe nand tap charge app ble update health whole dsp
 # off, as on a Mac by default: on Linux it makes the storage test take many minutes
 export ASAN_OPTIONS=detect_stack_use_after_return=0
 # memory nobody set holds rubbish, not a lucky zero
@@ -38,22 +38,30 @@ health: test_health.c sim.h ../core/lp0_health.c ../core/lp0_health.h ../core/lp
 # The band's main loop, app/src/main.c, on made-up hardware
 all: app
 APPC=../core/lp0_core.c ../core/lp0_raw.c ../core/lp0_health.c $(PKC)
-app: test_app.c ../app/src/main.c ../app/src/app.h ../drivers/bq21061.c host_zephyr/host.h $(APPC)
-	$(CC) $(CF) -Wno-unused-parameter -Ihost_zephyr -I../app/src $(PKI) test_app.c ../drivers/bq21061.c $(APPC) -lm -o test_app && ./test_app
+app: test_app.c ../app/src/main.c ../app/src/parts.c ../app/src/app.h ../drivers/bq21061.c host_zephyr/host.h $(APPC)
+	$(CC) $(CF) -Wno-unused-parameter -Ihost_zephyr -I../app/src $(PKI) test_app.c ../app/src/parts.c ../drivers/bq21061.c $(APPC) -lm -o test_app && ./test_app
 # The band's radio code, app/src/ble.c, on a made-up radio
 all: ble
 ble: test_ble.c ../app/src/ble.c ../app/src/app.h host_zephyr/bluetooth/fake_bt.h
 	$(CC) $(CF) -Ihost_zephyr/bluetooth -I../app/src $(PKI) test_ble.c -o test_ble && ./test_ble
+# The watchdog chip alone, from its real file, and every copy of that file. ./test_greenpak watchdog.vcd writes curves
+all: greenpak
+greenpak: test_greenpak.c whole/chip_gpak.c whole/gpak.h ../greenpak/loop0_greenpak_programmer/loop0_greenpak_image.h
+	$(CC) $(CF) test_greenpak.c whole/chip_gpak.c -lm -o test_greenpak && ./test_greenpak
 # New firmware: the band's rules, app/src/update.c
 all: update
 update: test_update.c ../app/src/update.c ../app/src/app.h host_zephyr/update/fake_mgmt.h
 	$(CC) $(CF) -Ihost_zephyr/update -I../app/src test_update.c -o test_update && ./test_update
 # All of it at once: pairing, pulse, sleep, ECG, raw data, taps, updates. journey.py drives it, and the app's tests
 all: whole
-WHOLE=whole_band.c whole/chip_afe.c whole/chip_nand.c whole/chip_imu.c $(wildcard ../app/src/*.c) ../drivers/adpd4100.c ../drivers/mt29f4g.c ../drivers/bq21061.c ../drivers/icm45686_tap.c $(APPC) $(filter %/inv_imu_driver.c %/inv_imu_edmp.c %/inv_imu_transport.c,$(TAPC))
+WHOLE=whole_band.c whole/chip_gpak.c whole/chip_afe.c whole/chip_nand.c whole/chip_imu.c $(wildcard ../app/src/*.c) ../drivers/adpd4100.c ../drivers/mt29f4g.c ../drivers/bq21061.c ../drivers/icm45686_tap.c $(APPC) $(filter %/inv_imu_driver.c %/inv_imu_edmp.c %/inv_imu_transport.c,$(TAPC))
+# Does the devicetree leave the motion chip's driver to the band's own code?
+DTS=../boards/loop0/loop0/loop0.dts
+PARTS_LATE=$(shell sed -n '/max17048@36/,/lp5562@30/p;/lp5562@30/,/};/p' $(DTS) | grep -c '^[[:space:]]*zephyr,deferred-init;')
+IMU_LATE=$(shell sed -n '/icm45686@0/,/};/p' $(DTS) | grep -c '^[[:space:]]*zephyr,deferred-init;')
 whole: whole_band
-whole_band: $(WHOLE) $(wildcard whole/*.h whole/zephyr/*.h ../drivers/*.h ../core/*.h) adpd_sim.h icm_sim.h nand_sim.h night_sim.h sim.h ../app/src/app.h
-	$(CC) $(RUBBISH) -std=c11 -D_GNU_SOURCE -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -Wno-deprecated-declarations -g -O2 -fsanitize=undefined -fno-sanitize-recover=all -Dmain=band_main -DCONFIG_USE_EMD_ICM45686=1 -Iwhole -I../app/src -I../drivers -I../core -I$(TDK) -I$(TDK)/icm456xx/imu $(PKI) $(WHOLE) -lm -o whole_band
+whole_band: $(WHOLE) $(DTS) $(wildcard whole/*.h whole/zephyr/*.h ../drivers/*.h ../core/*.h) adpd_sim.h icm_sim.h nand_sim.h night_sim.h sim.h ../app/src/app.h
+	$(CC) $(RUBBISH) -std=c11 -D_GNU_SOURCE -Wall -Wextra -Wno-unused-function -Wno-unused-parameter -Wno-deprecated-declarations -g -O2 -fsanitize=undefined -fno-sanitize-recover=all -Dmain=band_main -DCONFIG_USE_EMD_ICM45686=1 -DIMU_LATE=$(IMU_LATE) -DPARTS_LATE=$(PARTS_LATE) -Iwhole -I../app/src -I../drivers -I../core -I$(TDK) -I$(TDK)/icm456xx/imu $(PKI) $(WHOLE) -lm -o whole_band
 # The same tests on Arm's own library, as on the band: git clone -b v1.17.0 https://github.com/ARM-software/CMSIS-DSP, then make dsp CMSIS_DSP=folder
 D=$(CMSIS_DSP)/Source
 dsp:

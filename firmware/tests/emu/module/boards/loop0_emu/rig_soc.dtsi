@@ -1,0 +1,50 @@
+/* Stands in for ambiq_apollo4p_blue.dtsi: the same names, with the rig's drivers behind them */
+#include <arm/armv7-m.dtsi>
+#include <mem.h>
+#include <freq.h>
+#include <zephyr/dt-bindings/i2c/i2c.h>
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#define RIG_IOM(n) iom##n: iom##n { \
+	spi { compatible = "rig,spi"; iom = <n>; #address-cells = <1>; #size-cells = <0>; status = "disabled"; }; \
+	i2c { compatible = "rig,i2c"; #address-cells = <1>; #size-cells = <0>; status = "disabled"; }; };
+#define RIG_GPIO(label, n) label: label { compatible = "rig,gpio"; bank = <n>; gpio-controller; #gpio-cells = <2>; ngpios = <32>; status = "disabled"; };
+/ {
+	#address-cells = <1>;
+	#size-cells = <1>;
+	clocks { xo32m: xo32m { }; xo32k: xo32k { }; };
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		cpu0: cpu@0 { compatible = "arm,cortex-m4f"; reg = <0>; };
+	};
+	tcm: tcm@20000000 { compatible = "zephyr,memory-region"; reg = <0x20000000 0x10000>; zephyr,memory-region = "ITCM"; };
+	sram0: memory@20010000 { compatible = "mmio-sram"; reg = <0x20010000 0x50000>; };
+	flash: flash-controller@18000 {
+		compatible = "rig,flash";
+		reg = <0x18000 0x1e8000>;
+		ranges;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		flash0: flash@18000 {
+			compatible = "soc-nv-flash";
+			reg = <0x18000 0x1e8000>;
+			ranges = <0x0 0x18000 0x1e8000>;
+			erase-block-size = <2048>;
+			write-block-size = <16>;
+			#address-cells = <1>;
+			#size-cells = <1>;
+		};
+	};
+	rig_soc: rig {
+		stimer0: stimer { };
+		uart0: uart { };
+		wdt0: watchdog { compatible = "rig,wdt"; status = "disabled"; };
+		pinctrl: pinctrl { };
+		RIG_GPIO(gpio0_31, 0)
+		RIG_GPIO(gpio32_63, 1)
+		RIG_GPIO(gpio64_95, 2)
+		RIG_IOM(0) RIG_IOM(1) RIG_IOM(2) RIG_IOM(4) RIG_IOM(5) RIG_IOM(6)
+		bt_hci_apollo: bt-hci { compatible = "rig,bt-hci"; };
+	};
+};
+&nvic { arm,num-irq-priority-bits = <3>; };

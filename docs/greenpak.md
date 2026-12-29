@@ -3,12 +3,15 @@ A second pair of hands: if the Ambiq firmware hangs, the GreenPAK switches the p
 
 **On the schematic:** main board, sheet 6 of 7, U5. The other three boards do not have one.
 
-**Status.** The chip file is written: [`loop0_greenpak.hex`](../firmware/greenpak/loop0_greenpak.hex). A small simulator of the chip that reads only that file, not published here, passes every fault case at the slowest, nominal and fastest clock. The programmer code passes against a simulated chip and builds for an ESP32. **Nothing was tried on a real chip yet.** The file was made from the register map in the datasheet, not in Renesas Go Configure, and that program has not opened it. Page numbers below are from datasheet revision 3.16, those in the code from revision 3.25.
+**Status.** The chip file is written: [`loop0_greenpak.hex`](../firmware/greenpak/loop0_greenpak.hex). A simulation that reads only its 256 bytes passes every fault case at the slowest, usual and fastest clock; [run it yourself](../firmware/greenpak/README.md#see-it-work-no-chip-needed). The programmer code passes against a simulated chip and builds for an ESP32. **Nothing was tried on a real chip yet.** The file was made from the register map in the datasheet, not in Renesas Go Configure. Go Configure reads it as planned, and its own simulation behaves the same ([below](#checked-in-renesass-own-software)). Page numbers below are from datasheet revision 3.16, those in the code from revision 3.25.
+
+<p align="center"><img src="images/greenpak/greenpak-circuit.svg" alt="The circuit inside the chip" width="100%"></p>
 
 | File | |
 |---|---|
 | `firmware/greenpak/loop0_greenpak.hex` | The chip file, 256 bytes. Intel HEX |
 | `firmware/greenpak/loop0_greenpak.txt` | Every setting in it: bits, value, meaning |
+| `firmware/greenpak/loop0_greenpak_go_configure.txt` | The same bytes, for the import of Renesas's Go Configure |
 | `firmware/greenpak/loop0_greenpak_programmer/` | Arduino sketch that writes the chip, reads it back and tests all functions |
 
 ## What to buy
@@ -79,10 +82,22 @@ These are also the settings to enter by hand in Go Configure, if you want to com
 
 With the clock at its limits (1.900 to 2.093 kHz, p.26) the lights go out 0.98 to 1.12 s after the last kick, and the reset comes 7.8 to 8.9 s after it. The Ambiq's own watchdog acts at 4 s, so it is first.
 
+## Checked in Renesas's own software
+On 29 Dec 2026 these 256 bytes were imported into Go Configure Software Hub 6.57 and simulated there. It reads every block and wire as planned, and it behaves as in [our own simulation](../firmware/greenpak/README.md#see-it-work-no-chip-needed): kicks that stop, no kicks, slow kicks, a charger, and the two supplies coming up in either order. No switching of pins 2, 12 and 18 was more than 34 ms apart, about one tick of the chip's 31 ms clock.
+
+**R5 is needed.** Without it, pin 2 would float at half the supply for 2.4 ms at power-up, until the chip is awake. With it, pin 2 stays at 0 V.
+
+That run used the usual clock at 25 °C. The slowest and fastest clock ran in our own simulation only, and no real chip has been programmed yet.
+
+You can repeat it: [how to open the file there](../firmware/greenpak/README.md#look-at-it-in-go-configure).
+
 ## What it cannot do
 - If the Ambiq hangs again before its first two kicks, the GreenPAK does not reset it a second time. That is on purpose, or it would interrupt programming. The LEDs stay off and the Ambiq's own watchdog is still there.
 - After a watchdog reset the band must kick again within about 3.8 s, or it gets one more reset. Measure the start-up time.
 - It cannot see a fault inside the LED driver, only cut its supply.
+
+## What the band says about it
+The band's firmware reads the version of this file (0xCB) over I2C after the start, and looks at pin 12 while it runs. If the chip is blank, or does not hear the kicks, the light stays off, and the phone gets the sensor fault flag. Everything else works.
 
 ## Test on the first chips, then on the first board
 The sketch's `t` covers the first six rows at 3.3 V. The rest needs a bench supply, a level shifter for the 1.8 V side and a meter.

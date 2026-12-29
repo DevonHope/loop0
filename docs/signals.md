@@ -63,4 +63,4 @@ With a need of 7 h 45 min:
 - **A day whose only sleep is a nap** takes that nap for its night: from the minutes alone, nobody can tell it from the sleep of a person on night shift.
 - **Ambiq's sleep model** scored [92.2 %](https://ambiqai.github.io/sleepkit/detection-comparison/) when Ambiq checked the file again, not the [95.9 %](https://ambiqai.github.io/sleepkit/zoo/detect/) on its page, and it found 83 % of the sleep. On our made-up nights it said "awake" throughout.
 - **Battery.** 100 motion readings a second wake the chip 100 times a second instead of 25. Not measured.
-- **A run on the chip.** The build works (Zephyr 4.5.1, SDK 1.0.1: 174 KB of flash, 137 KB of RAM), and the health tests pass on Arm's own library on a PC (`make dsp`, 254,000 checks). No board has run it.
+- **A run on the chip.** The build works (Zephyr 4.5.1, SDK 1.0.1: 176 KB of flash, 137 KB of RAM), and the health tests pass on Arm's own library on a PC (`make dsp`, 254,000 checks). No board has run it.
